@@ -25,6 +25,8 @@ import 'package:laserlink/ui/note_screen.dart';
 import 'package:laserlink/ui/preview_screen.dart';
 import 'package:laserlink/ui/printer_screen.dart';
 import 'package:laserlink/ui/printing_screen.dart';
+import 'package:laserlink/ui/scan_screen.dart';
+import 'package:laserlink/printer/usb_printer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,8 +67,8 @@ void main() {
     await _loadFonts();
   });
 
-  Future<(PrinterController, AppStore)> setup(MemoryPrinterApi api, {bool history = false}) async {
-    SharedPreferences.setMockInitialValues({});
+  Future<(PrinterController, AppStore)> setup(MemoryPrinterApi api, {bool history = false, bool dark = false}) async {
+    SharedPreferences.setMockInitialValues(dark ? {'appearance': 'dark'} : {});
     final store = await AppStore.open();
     if (history) {
       await store.addRecent(RecentJob(
@@ -221,6 +223,66 @@ void main() {
     push(t, const PrinterScreen());
     await settle(t);
     await shot(t, '07_printer');
+    p.dispose();
+  });
+
+  testWidgets('09 dark home', (t) async {
+    final api = MemoryPrinterApi(devices: [MemoryPrinterApi.p1102()], deviceId: MemoryPrinterApi.p1102Id);
+    final (p, s) = await t.runAsync(() => setup(api, history: true, dark: true)) as (PrinterController, AppStore);
+    await pump(t, p, s, height: 920);
+    await shot(t, '09_dark_home');
+    p.dispose();
+  });
+
+  testWidgets('10 dark printer', (t) async {
+    final api = MemoryPrinterApi(devices: [MemoryPrinterApi.p1102()], deviceId: MemoryPrinterApi.p1102Id);
+    final (p, s) = await t.runAsync(() => setup(api, dark: true)) as (PrinterController, AppStore);
+    await pump(t, p, s, height: 1100);
+    push(t, const PrinterScreen());
+    await settle(t);
+    await shot(t, '10_dark_printer');
+    p.dispose();
+  });
+
+  MemoryPrinterApi canonApi() => MemoryPrinterApi(devices: [
+        UsbDeviceInfo(
+            name: '/dev/bus/usb/001/007',
+            vendorId: 0x04a9,
+            productId: 0x172b,
+            manufacturer: 'Canon',
+            product: 'MP140 series',
+            hasPermission: true,
+            isPrinter: true,
+            hasMassStorage: false,
+            hasScanner: true)
+      ], deviceId: 'MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:MP140 series;CLS:PRINTER;DES:Canon MP140 series;');
+
+  testWidgets('11 scan screen', (t) async {
+    final (p, s) = await t.runAsync(() => setup(canonApi())) as (PrinterController, AppStore);
+    await pump(t, p, s);
+    push(t, const ScanScreen());
+    await settle(t);
+    await shot(t, '11_scan');
+    p.dispose();
+  });
+
+  testWidgets('12 canon preview with colour', (t) async {
+    final (p, s) = await t.runAsync(() => setup(canonApi(), dark: true)) as (PrinterController, AppStore);
+    await pump(t, p, s, height: 1250);
+    push(t, PreviewScreen(source: TestPageSource(printerName: 'Canon MP140')));
+    await settle(t);
+    for (var i = 0; i < 3; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await shot(t, '12_canon_preview_dark');
+    p.dispose();
+  });
+
+  testWidgets('13 canon home', (t) async {
+    final (p, s) = await t.runAsync(() => setup(canonApi())) as (PrinterController, AppStore);
+    await pump(t, p, s, height: 920);
+    await shot(t, '13_canon_home');
     p.dispose();
   });
 

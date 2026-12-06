@@ -1,0 +1,256 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+/// A rendered page: RGBA pixels covering the whole sheet of paper at [dpi].
+class PageRaster {
+  PageRaster({required this.rgba, required this.width, required this.height, required this.dpi});
+
+  final Uint8List rgba;
+  final int width;
+  final int height;
+  final double dpi;
+}
+
+/// Samples a [PageRaster] at another resolution, one output line at a time,
+/// so drivers never need a full-page buffer at printer resolution.
+///
+/// Output pixel (x, y) at [targetDpi] covers paper position
+/// ((x + offsetX) / targetDpi, (y + offsetY) / targetDpi) inches.
+class Resampler {
+  Resampler(this.src, this.targetDpi, {this.offsetX = 0, this.offsetY = 0, required this.width}) {
+    final scale = src.dpi / targetDpi;
+    _x0 = Int32List(width);
+    _fx = Int32List(width);
+    for (var x = 0; x < width; x++) {
+      final s = (x + offsetX + 0.5) * scale - 0.5;
+      var i = s.floor();
+      var f = ((s - i) * 256).round();
+      if (i < 0) {
+        i = 0;
+        f = 0;
+      }
+      if (i >= src.width - 1) {
+        i = src.width - 1;
+        f = 0;
+      }
+      _x0[x] = i;
+      _fx[x] = f;
+    }
+    _scaleY = scale;
+  }
+
+  final PageRaster src;
+  final double targetDpi;
+  final int offsetX;
+  final int offsetY;
+  final int width;
+  late final Int32List _x0;
+  late final Int32List _fx;
+  late final double _scaleY;
+
+  (int, int, int) _rows(int y) {
+    final s = (y + offsetY + 0.5) * _scaleY - 0.5;
+    var j = s.floor();
+    var fy = ((s - j) * 256).round();
+    if (j < 0) {
+      j = 0;
+      fy = 0;
+    }
+    if (j >= src.height - 1) {
+      j = src.height - 1;
+      fy = 0;
+    }
+    final j1 = j + 1 < src.height ? j + 1 : j;
+    return (j, j1, fy);
+  }
+
+  /// Rec.601 luma of line [y] (0 = black, 255 = white), transparent = white.
+  void grayLine(int y, Uint8List out) {
+    final (j0, j1, fy) = _rows(y);
+    final p = src.rgba;
+    final r0 = j0 * src.width * 4;
+    final r1 = j1 * src.width * 4;
+    final w = src.width;
+    for (var x = 0; x < width; x++) {
+      final i = _x0[x];
+      final f = _fx[x];
+      final i1 = i + 1 < w ? i + 1 : i;
+      int lum(int base, int px) {
+        final o = base + px * 4;
+        final a = p[o + 3];
+        var v = (p[o] * 77 + p[o + 1] * 150 + p[o + 2] * 29) >> 8;
+        if (a != 255) v = (v * a + 255 * (255 - a)) ~/ 255;
+        return v;
+      }
+
+      final top = lum(r0, i) * (256 - f) + lum(r0, i1) * f;
+      final bot = lum(r1, i) * (256 - f) + lum(r1, i1) * f;
+      out[x] = (top * (256 - fy) + bot * fy) >> 16;
+    }
+  }
+
+  /// RGB of line [y] interleaved into [out] (3 bytes per pixel), over white.
+  void rgbLine(int y, Uint8List out) {
+    final (j0, j1, fy) = _rows(y);
+    final p = src.rgba;
+    final r0 = j0 * src.width * 4;
+    final r1 = j1 * src.width * 4;
+    final w = src.width;
+    for (var x = 0; x < width; x++) {
+      final i = _x0[x];
+      final f = _fx[x];
+      final i1 = i + 1 < w ? i + 1 : i;
+      for (var c = 0; c < 3; c++) {
+        int ch(int base, int px) {
+          final o = base + px * 4;
+          final a = p[o + 3];
+          final v = p[o + c];
+          return a == 255 ? v : (v * a + 255 * (255 - a)) ~/ 255;
+        }
+
+        final top = ch(r0, i) * (256 - f) + ch(r0, i1) * f;
+        final bot = ch(r1, i) * (256 - f) + ch(r1, i1) * f;
+        out[x * 3 + c] = (top * (256 - fy) + bot * fy) >> 16;
+      }
+    }
+  }
+}
+
+/// TIFF / PCL mode 2 / Canon PackBits run-length encoding.
+Uint8List packBits(Uint8List data, [int start = 0, int? end]) {
+  final e = end ?? data.length;
+  final out = BytesBuilder(copy: false);
+  final buf = Uint8List((e - start) + (e - start) ~/ 128 + 2);
+  var o = 0;
+  var i = start;
+  while (i < e) {
+    // run of identical bytes?
+    var run = 1;
+    while (i + run < e && run < 128 && data[i + run] == data[i]) {
+      run++;
+    }
+    if (run >= 2) {
+      buf[o++] = (257 - run) & 0xff; // -(run-1)
+      buf[o++] = data[i];
+      i += run;
+      continue;
+    }
+    // literal: until a run of 2 starts or 128 bytes
+    var lit = 1;
+    while (i + lit < e && lit < 128) {
+      if (i + lit + 1 < e && data[i + lit] == data[i + lit + 1]) break;
+      lit++;
+    }
+    buf[o++] = lit - 1;
+    for (var k = 0; k < lit; k++) {
+      buf[o++] = data[i + k];
+    }
+    i += lit;
+  }
+  out.add(Uint8List.sublistView(buf, 0, o));
+  return out.toBytes();
+}
+
+/// Inverse of [packBits] (used by tests).
+Uint8List unpackBits(Uint8List data, int expected) {
+  final out = Uint8List(expected);
+  var o = 0;
+  var i = 0;
+  while (i < data.length && o < expected) {
+    final n = data[i++];
+    if (n < 128) {
+      for (var k = 0; k <= n && i < data.length; k++) {
+        out[o++] = data[i++];
+      }
+    } else if (n > 128) {
+      final c = 257 - n;
+      final v = data[i++];
+      for (var k = 0; k < c && o < expected; k++) {
+        out[o++] = v;
+      }
+    }
+  }
+  return out;
+}
+
+/// 8x8 Bayer threshold matrix (values 0..63).
+const List<int> bayer8 = [
+  0, 32, 8, 40, 2, 34, 10, 42, //
+  48, 16, 56, 24, 50, 18, 58, 26,
+  12, 44, 4, 36, 14, 46, 6, 38,
+  60, 28, 52, 20, 62, 30, 54, 22,
+  3, 35, 11, 43, 1, 33, 9, 41,
+  51, 19, 59, 27, 49, 17, 57, 25,
+  15, 47, 7, 39, 13, 45, 5, 37,
+  63, 31, 55, 23, 61, 29, 53, 21,
+];
+
+/// Ordered-dither threshold in 0..255 (exclusive upper) for pixel (x, y),
+/// shifted by [phase] so different ink channels do not line up.
+int bayerThreshold(int x, int y, [int phase = 0]) =>
+    ((bayer8[(((y + phase * 3) & 7) << 3) | ((x + phase * 5) & 7)] * 4) + 2);
+
+/// Simple tone curve lookup: darkness in [-1, 1] (positive = darker).
+Uint8List toneLut(double darkness, {double gamma = 1.0}) {
+  final lut = Uint8List(256);
+  final d = darkness.clamp(-1.0, 1.0);
+  for (var i = 0; i < 256; i++) {
+    var v = i / 255.0;
+    if (gamma != 1.0) v = _pow(v, gamma);
+    v = d >= 0 ? _pow(v, 1 + d * 1.2) : _pow(v, 1 / (1 - d * 1.2));
+    lut[i] = (v * 255 + 0.5).floor().clamp(0, 255);
+  }
+  lut[255] = 255;
+  return lut;
+}
+
+double _pow(double x, double e) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  return math.pow(x, e).toDouble();
+}
+
+/// Writes big-endian helpers into a growable builder.
+class ByteWriter {
+  final BytesBuilder _b = BytesBuilder(); // copies: callers reuse buffers
+  final ByteData _tmp = ByteData(8);
+
+  int get length => _b.length;
+  void byte(int v) => _b.addByte(v & 0xff);
+  void bytes(List<int> v) => _b.add(v);
+  void ascii(String s) => _b.add(s.codeUnits);
+  void u16be(int v) {
+    _tmp.setUint16(0, v);
+    _b.add(Uint8List.sublistView(_tmp, 0, 2));
+  }
+
+  void u16le(int v) {
+    _tmp.setUint16(0, v, Endian.little);
+    _b.add(Uint8List.sublistView(_tmp, 0, 2));
+  }
+
+  void u32be(int v) {
+    _tmp.setUint32(0, v);
+    _b.add(Uint8List.sublistView(_tmp, 0, 4));
+  }
+
+  void i32be(int v) {
+    _tmp.setInt32(0, v);
+    _b.add(Uint8List.sublistView(_tmp, 0, 4));
+  }
+
+  void f32be(double v) {
+    _tmp.setFloat32(0, v);
+    _b.add(Uint8List.sublistView(_tmp, 0, 4));
+  }
+
+  /// Fixed-size zero-padded string field.
+  void fixedString(String s, int size) {
+    final u = s.codeUnits;
+    for (var i = 0; i < size; i++) {
+      _b.addByte(i < u.length && i < size - 1 ? u[i] : 0);
+    }
+  }
+
+  Uint8List take() => _b.takeBytes();
+}

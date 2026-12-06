@@ -67,7 +67,7 @@ class _NoteScreenState extends State<NoteScreen> {
                         contentPadding: EdgeInsets.symmetric(vertical: 8),
                       ),
                     ),
-                    const Divider(height: 1, color: AppColors.border),
+                    Divider(height: 1, color: AppColors.border),
                     TextField(
                       controller: _body,
                       minLines: 8,

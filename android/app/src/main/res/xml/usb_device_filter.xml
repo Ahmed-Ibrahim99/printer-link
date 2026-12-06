@@ -4,4 +4,6 @@
     <usb-device class="7" />
     <!-- Any Hewlett-Packard device (0x03F0), also covers HP Smart Install mode -->
     <usb-device vendor-id="1008" />
+    <!-- Canon (0x04A9): PIXMA printers / scanners -->
+    <usb-device vendor-id="1193" />
 </resources>

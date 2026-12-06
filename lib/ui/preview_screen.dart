@@ -47,6 +47,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       halftone: src.defaultHalftone,
       autoLevels: src.kind == SourceKind.scan,
       fit: FitMode.fit,
+      color: store.color,
     );
     src.prepare(_s);
   }
@@ -185,6 +186,20 @@ class _PreviewScreenState extends State<PreviewScreen> {
                         onChanged: (v) => _update(_s.copyWith(orientation: v)),
                       ),
                     ),
+                    if (printer.supportsColor)
+                      SettingRow(
+                        icon: Icons.palette_outlined,
+                        title: 'Colour',
+                        subtitle: _s.color ? 'Full colour' : 'Black ink only',
+                        trailing: Segmented<bool>(
+                          options: const {true: 'Colour', false: 'B&W'},
+                          value: _s.color,
+                          onChanged: (v) {
+                            _update(_s.copyWith(color: v));
+                            AppScope.of(context).store.setColor(v);
+                          },
+                        ),
+                      ),
                     SettingRow(
                       icon: Icons.texture_rounded,
                       title: 'Optimise for',
@@ -240,6 +255,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           ),
                         ),
                       ),
+                    if (printer.driver.id == 'zjs' || printer.driver.id == 'pcl')
                     SettingRow(
                       icon: Icons.eco_outlined,
                       title: 'Toner saver',

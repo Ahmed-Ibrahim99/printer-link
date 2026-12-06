@@ -12,6 +12,7 @@ import 'connect_screen.dart';
 import 'note_screen.dart';
 import 'preview_screen.dart';
 import 'printer_screen.dart';
+import 'scan_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -87,20 +88,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text('LaserLink', style: AppText.display),
                     ]),
                   ),
-                  Semantics(
-                    button: true,
-                    label: 'Printer settings',
-                    child: Material(
-                      color: AppColors.surface,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.border)),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const PrinterScreen())),
-                        child: const SizedBox(width: 44, height: 44, child: Icon(Icons.tune_rounded, color: AppColors.ink)),
-                      ),
-                    ),
+                  _HeaderButton(
+                    label: AppColors.isDark ? 'Switch to light mode' : 'Switch to dark mode',
+                    icon: AppColors.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    onTap: () => scope.store
+                        .setAppearance(AppColors.isDark ? AppearanceMode.light : AppearanceMode.dark),
+                  ),
+                  const SizedBox(width: 10),
+                  _HeaderButton(
+                    label: 'Settings',
+                    icon: Icons.tune_rounded,
+                    onTap: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrinterScreen())),
                   ),
                 ]),
                 const SizedBox(height: 20),
@@ -135,11 +134,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         subtitle: 'Type & print text',
                         onTap: () =>
                             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoteScreen()))),
-                    ActionTile(
-                        icon: Icons.photo_camera_outlined,
-                        title: 'Scan & print',
-                        subtitle: 'Use your camera',
-                        onTap: () => _open(_scan)),
+                    ListenableBuilder(
+                      listenable: scope.printer,
+                      builder: (context, _) => scope.printer.canScan
+                          ? ActionTile(
+                              icon: Icons.document_scanner_outlined,
+                              title: 'Scan',
+                              subtitle: 'Printer’s scanner',
+                              onTap: () => Navigator.of(context)
+                                  .push(MaterialPageRoute(builder: (_) => const ScanScreen())))
+                          : ActionTile(
+                              icon: Icons.photo_camera_outlined,
+                              title: 'Scan & print',
+                              subtitle: 'Use your camera',
+                              onTap: () => _open(_scan)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -148,9 +157,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           if (_opening)
-            const Positioned.fill(
+            Positioned.fill(
               child: ColoredBox(
-                color: Color(0x66F4F6FB),
+                color: AppColors.bg.withValues(alpha: 0.4),
                 child: Center(child: CircularProgressIndicator()),
               ),
             ),
@@ -158,6 +167,37 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({required this.label, required this.icon, required this.onTap});
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (c, a) => RotationTransition(turns: Tween(begin: 0.75, end: 1.0).animate(a), child: c),
+                child: Icon(icon, key: ValueKey(icon), color: AppColors.ink),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Gradient hero card showing the printer state (Figma "Printer Card").
@@ -221,7 +261,7 @@ class PrinterCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     connected
-                        ? 'Connected via USB · 600 dpi'
+                        ? 'USB · ${printer.driver.name}'
                         : printer.state == ConnState.needsPermission
                             ? 'Printer found — allow USB access'
                             : 'Plug in with a USB OTG cable',
@@ -309,7 +349,7 @@ class _Recent extends StatelessWidget {
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 child: Row(children: [
-                  const IconBox(Icons.history_rounded, size: 40, radius: 12, bg: AppColors.bg, fg: AppColors.ink3),
+                  IconBox(Icons.history_rounded, size: 40, radius: 12, bg: AppColors.bg, fg: AppColors.ink3),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text('Your printed documents will show up here.',
@@ -321,7 +361,7 @@ class _Recent extends StatelessWidget {
                 for (var i = 0; i < items.length; i++)
                   DecoratedBox(
                     decoration: BoxDecoration(
-                        border: i < items.length - 1 ? const Border(bottom: BorderSide(color: AppColors.border)) : null),
+                        border: i < items.length - 1 ? Border(bottom: BorderSide(color: AppColors.border)) : null),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Row(children: [
@@ -336,8 +376,8 @@ class _Recent extends StatelessWidget {
                           ]),
                         ),
                         items[i].ok
-                            ? const IconBox(Icons.check_rounded, size: 28, radius: 999, bg: AppColors.successBg, fg: AppColors.success)
-                            : const IconBox(Icons.close_rounded, size: 28, radius: 999, bg: AppColors.dangerBg, fg: AppColors.danger),
+                            ? IconBox(Icons.check_rounded, size: 28, radius: 999, bg: AppColors.successBg, fg: AppColors.success)
+                            : IconBox(Icons.close_rounded, size: 28, radius: 999, bg: AppColors.dangerBg, fg: AppColors.danger),
                       ]),
                     ),
                   ),

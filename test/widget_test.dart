@@ -42,7 +42,7 @@ void main() {
     expect(find.text('LaserLink'), findsOneWidget);
     expect(find.text('HP LaserJet P1102'), findsOneWidget);
     expect(find.text('Ready'), findsOneWidget);
-    expect(find.text('Connected via USB · 600 dpi'), findsOneWidget);
+    expect(find.text('USB · HP ZjStream'), findsOneWidget);
     for (final t in ['Photos', 'Documents', 'Quick note', 'Scan & print']) {
       expect(find.text(t), findsOneWidget);
     }

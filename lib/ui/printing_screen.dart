@@ -174,17 +174,17 @@ class _StepRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(children: [
           if (state == 1)
-            const IconBox(Icons.check_rounded, size: 30, radius: 999, bg: AppColors.successBg, fg: AppColors.success)
+            IconBox(Icons.check_rounded, size: 30, radius: 999, bg: AppColors.successBg, fg: AppColors.success)
           else if (state == 0)
             Container(
               width: 30,
               height: 30,
               padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(color: AppColors.tint, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppColors.tint, shape: BoxShape.circle),
               child: const CircularProgressIndicator(strokeWidth: 2),
             )
           else
-            const IconBox(Icons.schedule_rounded, size: 30, radius: 999, bg: AppColors.bg, fg: AppColors.ink3),
+            IconBox(Icons.schedule_rounded, size: 30, radius: 999, bg: AppColors.bg, fg: AppColors.ink3),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -222,7 +222,7 @@ class _RingPainter extends CustomPainter {
             ..strokeWidth = stroke
             ..strokeCap = StrokeCap.round
             // primary at both ends so the round start cap has no colour seam
-            ..shader = const SweepGradient(
+            ..shader = SweepGradient(
               colors: [AppColors.primary, AppColors.violet, AppColors.primary],
               stops: [0.0, 0.6, 1.0],
               transform: GradientRotation(-math.pi / 2),
@@ -256,7 +256,7 @@ class _Done extends StatelessWidget {
                 child: Container(
                   width: 150,
                   height: 150,
-                  decoration: const BoxDecoration(color: AppColors.successBg, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: AppColors.successBg, shape: BoxShape.circle),
                   alignment: Alignment.center,
                   child: Container(
                     width: 96,

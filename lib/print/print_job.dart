@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 
 import '../printer/printer_controller.dart';
 import '../printer/usb_printer.dart';
-import '../printer/zjs_writer.dart';
+import '../printer/drivers/driver.dart';
+import '../printer/drivers/pwg_driver.dart';
+import '../printer/ipp.dart';
 import 'page_composer.dart';
 import 'page_encoder.dart';
 import 'print_settings.dart';
@@ -29,6 +31,10 @@ class PrintJob extends ChangeNotifier {
   final PrinterController printer;
   final PageComposer composer;
   final Future<EncodedPage> Function(EncodeRequest) _encoder;
+
+  /// A page that is not rendered and compressed within this time fails the
+  /// job instead of leaving the progress screen spinning forever.
+  static const Duration pageTimeout = Duration(minutes: 2);
 
   JobPhase phase = JobPhase.preparing;
   String? message;
@@ -85,13 +91,41 @@ class PrintJob extends ChangeNotifier {
       rgba: TransferableTypedData.fromList([data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)]),
       width: w,
       height: h,
-      pageWidthDots: settings.paper.widthDots600,
-      pageHeightDots: settings.paper.heightDots600,
-      mode: settings.halftone,
-      darkness: settings.darkness,
-      autoLevels: settings.autoLevels,
+      dpi: dpi,
+      driverId: printer.driver.id,
+      config: _config,
+      pageIndex: index,
     );
     return _encoder(req);
+  }
+
+  late final JobConfig _config = JobConfig(
+    paper: settings.paper,
+    color: settings.color && printer.supportsColor,
+    tonerSave: settings.tonerSave,
+    density: settings.density,
+    halftone: settings.halftone,
+    darkness: settings.darkness,
+    autoLevels: settings.autoLevels,
+    jobName: source.title,
+    timestamp: DateTime.now(),
+    pjl: printer.driver.id == 'zjs' ||
+        (printer.deviceId?.commandSets.any((c) => c.toUpperCase().contains('PJL')) ?? false),
+    ippFormat: printer.ipp?.bestFormat ?? 'image/pwg-raster',
+  );
+  /// Sends a whole document as one IPP Print-Job.
+  Future<void> _sendIpp(List<Uint8List> document, JobConfig c, String name) async {
+    if (_cancel) throw const _Cancelled();
+    final req = printJobRequest(printer.nextIppRequestId(),
+        jobName: name, format: c.ippFormat, color: c.color, media: PwgIppDriver.pwgMediaName(c.paper));
+    final r = await printer.ippExchange(req.encode(), document: document, onProgress: (sent, total) {
+      bytesSent = sent;
+      _notify();
+    });
+    if (!r.ok) {
+      final msg = r.group(IppTag.operationAttributes)['status-message']?.firstOrNull;
+      throw StateError('The printer refused the job (IPP status 0x${r.statusCode.toRadixString(16)}${msg != null ? ': $msg' : ''})');
+    }
   }
 
   Future<void> _send(Uint8List bytes) async {
@@ -126,12 +160,18 @@ class PrintJob extends ChangeNotifier {
 
     try {
       await printer.runJob(() async {
-        final writer = ZjsWriter(settings.toJobOptions());
-        writer.beginDocument();
-        await _send(writer.takeBytes());
+        final driver = printer.driver;
+        final c = _config;
+        final ipp = driver.transport == PrintTransport.ipp;
+        final jpegPages = ipp && c.ippFormat == 'image/jpeg';
+        final document = <Uint8List>[];
+        if (!jpegPages) {
+          final head = driver.beginJob(c);
+          ipp ? document.add(head) : await _send(head);
+        }
 
         final cache = <int, EncodedPage>{};
-        final order = [for (var c = 0; c < copies; c++) ...pages];
+        final order = [for (var k = 0; k < copies; k++) ...pages];
         Future<EncodedPage> get(int pageIndex) {
           final hit = cache[pageIndex];
           if (hit != null) return Future.value(hit);
@@ -147,15 +187,20 @@ class PrintJob extends ChangeNotifier {
           phase = JobPhase.preparing;
           message = 'Preparing page ${i + 1} of ${order.length}';
           _notify();
-          final encoded = await next!;
+          final encoded = await next!.timeout(pageTimeout);
           // start preparing the following sheet while this one is sent
           next = i + 1 < order.length ? get(order[i + 1]) : null;
-          writer.addEncodedPage(encoded.bie, realWidth: encoded.realWidth);
           phase = JobPhase.sending;
           message = 'Sending page ${i + 1} of ${order.length}';
           _pageFraction = 0;
           _notify();
-          await _send(writer.takeBytes());
+          if (jpegPages) {
+            await _sendIpp([encoded.bytes], c, '${c.jobName} (${i + 1})');
+          } else if (ipp) {
+            document.add(encoded.bytes);
+          } else {
+            await _send(encoded.bytes);
+          }
           sheetsSent = i + 1;
           _pageFraction = 0;
           _notify();
@@ -163,9 +208,16 @@ class PrintJob extends ChangeNotifier {
         phase = JobPhase.finishing;
         message = 'Finishing';
         _notify();
-        await _send(writer.endDocument());
-      });
-      phase = JobPhase.done;
+        final tail = driver.endJob(c, order.length);
+        if (ipp && !jpegPages) {
+          if (tail.isNotEmpty) document.add(tail);
+          message = 'Sending to printer';
+          _notify();
+          await _sendIpp(document, c, c.jobName);
+        } else if (!ipp) {
+          await _send(tail);
+        }
+      });      phase = JobPhase.done;
       message = totalSheets == 1 ? '1 page sent to the printer' : '$totalSheets pages sent to the printer';
     } on _Cancelled {
       phase = JobPhase.cancelled;
@@ -184,6 +236,10 @@ class PrintJob extends ChangeNotifier {
         };
         await printer.abort();
       }
+    } on TimeoutException {
+      phase = JobPhase.failed;
+      message = 'Preparing the page took too long. Close the app completely, open it again and retry.';
+      await printer.abort();
     } catch (e) {
       phase = JobPhase.failed;
       message = e is StateError ? e.message : e.toString();

@@ -61,7 +61,7 @@ class MemoryPrinterApi implements UsbPrinterApi {
   }
 
   @override
-  Future<Map<String, dynamic>> open(String name) async {
+  Future<Map<String, dynamic>> open(String name, {String mode = 'raw'}) async {
     opens++;
     return {'bidirectional': true, 'deviceId': deviceId};
   }
@@ -99,4 +99,20 @@ class MemoryPrinterApi implements UsbPrinterApi {
 
   @override
   Future<bool> ejectSmartInstall(String name) async => true;
+
+  @override
+  Future<(int, Uint8List)> readHttpResponse({int timeoutMs = 60000}) async =>
+      throw StateError('No IPP channel on this device');
+
+  @override
+  Future<Map<String, dynamic>> scannerOpen(String name) async => throw StateError('No scanner');
+
+  @override
+  Future<void> scannerClose() async {}
+
+  @override
+  Future<int> scannerWrite(Uint8List data, {int timeoutMs = 2000}) async => throw StateError('No scanner');
+
+  @override
+  Future<Uint8List> scannerRead(int max, {int timeoutMs = 1000, bool interrupt = false}) async => Uint8List(0);
 }

@@ -19,15 +19,9 @@ const bool kFakePrinter = bool.fromEnvironment('LASERLINK_FAKE_PRINTER');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.white,
-    systemNavigationBarIconBrightness: Brightness.dark,
-  ));
   final store = await AppStore.open();
   final UsbPrinterApi api = kFakePrinter ? FakeUsbPrinterApi() : ChannelUsbPrinterApi();
-  final printer = PrinterController(api);
+  final printer = PrinterController(api, driverOverride: store.driverOverride);
   runApp(LaserLinkApp(printer: printer, store: store));
   printer.start();
 }
@@ -43,14 +37,76 @@ class LaserLinkApp extends StatefulWidget {
   State<LaserLinkApp> createState() => _LaserLinkAppState();
 }
 
-class _LaserLinkAppState extends State<LaserLinkApp> {
+class _LaserLinkAppState extends State<LaserLinkApp> with WidgetsBindingObserver {
   final _nav = GlobalKey<NavigatorState>();
   static const _share = MethodChannel('laserlink/share');
-  late final ThemeData _theme = buildTheme(googleFonts: widget.googleFonts);
+  late ThemeData _theme;
+  late Palette _palette;
+
+  Palette _resolvePalette() {
+    switch (widget.store.appearance) {
+      case AppearanceMode.light:
+        return Palette.light;
+      case AppearanceMode.dark:
+        return Palette.dark;
+      case AppearanceMode.system:
+        return WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark
+            ? Palette.dark
+            : Palette.light;
+    }
+  }
+
+  void _applyPalette({bool rebuild = true}) {
+    final p = _resolvePalette();
+    if (!rebuild || p != _palette) {
+      _palette = p;
+      _theme = buildTheme(p);
+      SystemChrome.setSystemUIOverlayStyle(overlayStyleFor(p));
+    }
+    if (!rebuild) return;
+    setState(() {});
+    // Many widgets read AppColors directly (some are const), so mark every
+    // element dirty once to repaint the whole app in the new palette.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final root = _nav.currentContext;
+      if (root == null) return;
+      void mark(Element e) {
+        e.markNeedsBuild();
+        e.visitChildren(mark);
+      }
+      (context as Element).visitChildren(mark);
+    });
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (widget.store.appearance == AppearanceMode.system) _applyPalette();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.store.removeListener(_onStore);
+    super.dispose();
+  }
+
+  AppearanceMode? _lastAppearance;
+  void _onStore() {
+    if (_lastAppearance != widget.store.appearance) {
+      _lastAppearance = widget.store.appearance;
+      _applyPalette();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    loadAppFonts(googleFonts: widget.googleFonts);
+    _palette = _resolvePalette();
+    _applyPalette(rebuild: false);
+    _lastAppearance = widget.store.appearance;
+    widget.store.addListener(_onStore);
+    WidgetsBinding.instance.addObserver(this);
     if (Platform.isAndroid) {
       _share.setMethodCallHandler((call) async {
         if (call.method == 'filesShared') await _openShared();

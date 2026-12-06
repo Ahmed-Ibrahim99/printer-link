@@ -14,6 +14,9 @@ class UsbDeviceInfo {
     required this.hasPermission,
     required this.isPrinter,
     required this.hasMassStorage,
+    this.hasIppUsb = false,
+    this.hasScanner = false,
+    this.hasRawPrinter = true,
   });
 
   factory UsbDeviceInfo.fromMap(Map<dynamic, dynamic> m) => UsbDeviceInfo(
@@ -26,6 +29,9 @@ class UsbDeviceInfo {
         hasPermission: m['hasPermission'] == true,
         isPrinter: m['isPrinter'] == true,
         hasMassStorage: m['hasMassStorage'] == true,
+        hasIppUsb: m['hasIppUsb'] == true,
+        hasScanner: m['hasScanner'] == true,
+        hasRawPrinter: m['hasRawPrinter'] != false,
       );
 
   final String name;
@@ -37,6 +43,17 @@ class UsbDeviceInfo {
   final bool hasPermission;
   final bool isPrinter;
   final bool hasMassStorage;
+
+  /// Has an IPP-over-USB interface (USB printer class, protocol 4).
+  final bool hasIppUsb;
+
+  /// Has a vendor-specific bulk interface (MFP scanner, e.g. Canon PIXMA).
+  final bool hasScanner;
+
+  /// Has a classic (non-IPP) printer interface.
+  final bool hasRawPrinter;
+
+  bool get isCanon => vendorId == 0x04a9;
 
   bool get isHp => vendorId == 0x03f0;
 
@@ -85,7 +102,17 @@ abstract class UsbPrinterApi {
   Stream<UsbEvent> get events;
   Future<List<UsbDeviceInfo>> listDevices();
   Future<bool> requestPermission(String name);
-  Future<Map<String, dynamic>> open(String name);
+  Future<Map<String, dynamic>> open(String name, {String mode = 'raw'});
+
+  /// Reads one HTTP response from the IPP-USB channel: (status, body).
+  Future<(int, Uint8List)> readHttpResponse({int timeoutMs = 60000});
+
+  Future<Map<String, dynamic>> scannerOpen(String name);
+  Future<void> scannerClose();
+  Future<int> scannerWrite(Uint8List data, {int timeoutMs = 2000});
+
+  /// One bulk (or interrupt) IN read of up to [max] bytes; empty on timeout.
+  Future<Uint8List> scannerRead(int max, {int timeoutMs = 1000, bool interrupt = false});
   Future<void> close();
   Future<String?> getDeviceId();
   Future<int?> getPortStatus();
@@ -127,10 +154,38 @@ class ChannelUsbPrinterApi implements UsbPrinterApi {
       await _method.invokeMethod<bool>('requestPermission', {'name': name}) ?? false;
 
   @override
-  Future<Map<String, dynamic>> open(String name) async {
-    final r = await _method.invokeMapMethod<String, dynamic>('open', {'name': name});
+  Future<Map<String, dynamic>> open(String name, {String mode = 'raw'}) async {
+    final r = await _method.invokeMapMethod<String, dynamic>('open', {'name': name, 'mode': mode});
     return r ?? const {};
   }
+
+  @override
+  Future<(int, Uint8List)> readHttpResponse({int timeoutMs = 60000}) async {
+    final r = await _method.invokeMapMethod<String, dynamic>('readHttpResponse', {'timeoutMs': timeoutMs});
+    return ((r?['status'] as num?)?.toInt() ?? 0, (r?['body'] as Uint8List?) ?? Uint8List(0));
+  }
+
+  @override
+  Future<Map<String, dynamic>> scannerOpen(String name) async =>
+      await _method.invokeMapMethod<String, dynamic>('scannerOpen', {'name': name}) ?? const {};
+
+  @override
+  Future<void> scannerClose() => _method.invokeMethod('scannerClose');
+
+  @override
+  Future<int> scannerWrite(Uint8List data, {int timeoutMs = 2000}) async {
+    try {
+      return await _method.invokeMethod<int>('scannerWrite', {'data': data, 'timeoutMs': timeoutMs}) ?? 0;
+    } on PlatformException catch (e) {
+      throw UsbWriteException(e.code, e.message ?? e.code, (e.details as num?)?.toInt() ?? 0);
+    }
+  }
+
+  @override
+  Future<Uint8List> scannerRead(int max, {int timeoutMs = 1000, bool interrupt = false}) async =>
+      await _method.invokeMethod<Uint8List>(
+          'scannerRead', {'max': max, 'timeoutMs': timeoutMs, 'interrupt': interrupt}) ??
+      Uint8List(0);
 
   @override
   Future<void> close() => _method.invokeMethod('close');

@@ -192,15 +192,15 @@ class _IllustrationState extends State<_Illustration> with SingleTickerProviderS
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
       decoration: BoxDecoration(color: AppColors.tint, borderRadius: BorderRadius.circular(28)),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const IconBox(Icons.smartphone_rounded, size: 64, radius: 20, bg: AppColors.surface),
+        IconBox(Icons.smartphone_rounded, size: 64, radius: 20, bg: AppColors.surface),
         const SizedBox(width: 8),
         dots(false),
         const SizedBox(width: 6),
-        const IconBox(Icons.usb_rounded, size: 36, radius: 999, bg: AppColors.primary, fg: Colors.white),
+        IconBox(Icons.usb_rounded, size: 36, radius: 999, bg: AppColors.primary, fg: Colors.white),
         const SizedBox(width: 6),
         dots(true),
         const SizedBox(width: 8),
-        const IconBox(Icons.print_rounded, size: 64, radius: 20, bg: AppColors.surface),
+        IconBox(Icons.print_rounded, size: 64, radius: 20, bg: AppColors.surface),
       ]),
     );
   }
@@ -220,7 +220,7 @@ class _Step extends StatelessWidget {
             width: 32,
             height: 32,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
             child: Text('$n', style: AppText.label.copyWith(color: Colors.white)),
           ),
           const SizedBox(width: 12),

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'device_id.dart';
+import 'drivers/driver.dart';
+import 'ipp.dart';
 import 'pjl_status.dart';
 import 'usb_printer.dart';
 
@@ -34,9 +36,26 @@ enum ConnState {
 
 /// Owns the USB connection to the printer and exposes its state to the UI.
 class PrinterController extends ChangeNotifier {
-  PrinterController(this.api);
+  PrinterController(this.api, {this.driverOverride});
 
   final UsbPrinterApi api;
+
+  /// Returns the user's manual driver choice for a device ("VID:PID").
+  final String? Function(String vidPid)? driverOverride;
+
+  /// Language used for the connected printer.
+  PrinterDriver driver = driverById('zjs');
+
+  /// Driver the app picked by itself (null = could not tell).
+  String? detectedDriverId;
+
+  /// True when [driver] came from the user's manual choice.
+  bool driverIsManual = false;
+
+  /// Capabilities reported over IPP (only with the IPP transport).
+  IppPrinterInfo? ipp;
+  bool ippChannel = false;
+  int _ippRequestId = 1;
 
   ConnState state = ConnState.searching;
   UsbDeviceInfo? device;
@@ -56,8 +75,18 @@ class PrinterController extends ChangeNotifier {
   bool get isReady => state == ConnState.ready;
   bool get isConnected => state == ConnState.ready || state == ConnState.busy;
 
-  String get displayName =>
-      deviceId?.friendlyName ?? device?.label ?? 'HP LaserJet P1102';
+  String get displayName {
+    final n = deviceId?.friendlyName;
+    if (n != null && n != 'USB printer') return n;
+    final m = ipp?.makeModel;
+    if (m != null) return m;
+    return device?.label ?? 'USB printer';
+  }
+
+  /// The connected device has a scanner this app can drive (Canon PIXMA).
+  bool get canScan => isConnected && (device?.hasScanner ?? false) && (device?.isCanon ?? false);
+
+  bool get supportsColor => driver.supportsColor && (ipp == null || ipp!.colorSupported);
 
   /// Human readable status line for the UI.
   String get statusText {
@@ -204,16 +233,47 @@ class PrinterController extends ChangeNotifier {
         }
       }
       _set(ConnState.connecting);
-      final info = await api.open(d.name);
+      var info = await api.open(d.name);
       bidirectional = info['bidirectional'] == true;
+      ippChannel = info['ipp'] == true;
       final raw = (info['deviceId'] as String?) ?? await api.getDeviceId();
       deviceId = DeviceId.parse(raw);
       final dev = info['device'];
       if (dev is Map) device = UsbDeviceInfo.fromMap(dev);
-      _log('opened ${deviceId?.model ?? d.label}');
-      await _readPort();
+      final cur = device ?? d;
+      _log('opened ${deviceId?.model ?? d.label} (${cur.vidPid})');
+
+      // Pick the printer language.
+      detectedDriverId = detectDriver(
+          DeviceFacts(deviceId: deviceId!, vendorId: cur.vendorId, hasIppUsb: cur.hasIppUsb));
+      final manual = driverOverride?.call(cur.vidPid);
+      driverIsManual = manual != null;
+      driver = driverById(manual ?? detectedDriverId ?? 'pcl');
+      _log('driver ${driver.id}${driverIsManual ? ' (manual)' : detectedDriverId == null ? ' (guess)' : ''}');
+
+      // Switch interface when the driver needs the other channel.
+      ipp = null;
+      if (driver.transport == PrintTransport.ipp && !ippChannel && cur.hasIppUsb) {
+        info = await api.open(d.name, mode: 'ipp');
+        ippChannel = info['ipp'] == true;
+      } else if (driver.transport == PrintTransport.raw && ippChannel && cur.hasRawPrinter) {
+        info = await api.open(d.name);
+        ippChannel = info['ipp'] == true;
+      }
+      if (driver.transport == PrintTransport.ipp) {
+        if (!ippChannel) throw StateError('This printer has no IPP-over-USB interface');
+        final r = await ippExchange(getPrinterAttributesRequest(_ippRequestId++).encode());
+        ipp = IppPrinterInfo.from(r);
+        _log('ipp: ${ipp!.makeModel}, formats ${ipp!.formats.join(',')}');
+        if (ipp!.bestFormat == null) {
+          throw StateError('The printer accepts none of the formats LaserLink can send '
+              '(${ipp!.formats.join(', ')})');
+        }
+      } else {
+        await _readPort();
+      }
       _set(ConnState.ready);
-      _startPolling();
+      if (!ippChannel) _startPolling();
       return true;
     } catch (e) {
       _log('connect failed: $e');
@@ -266,6 +326,36 @@ class PrinterController extends ChangeNotifier {
   }
 
   Future<int> write(Uint8List data) => api.write(data);
+
+  /// Sends one IPP request (HTTP POST over IPP-USB) and decodes the reply.
+  Future<IppResponse> ippExchange(Uint8List request, {List<Uint8List> document = const [],
+      void Function(int sent, int total)? onProgress}) async {
+    final docLen = document.fold<int>(0, (a, b) => a + b.length);
+    final total = request.length + docLen;
+    await api.write(Uint8List.fromList([...httpPostHead(total), ...request]));
+    var sent = request.length;
+    for (final part in document) {
+      const slice = 128 * 1024;
+      for (var off = 0; off < part.length; off += slice) {
+        final end = off + slice < part.length ? off + slice : part.length;
+        await api.write(Uint8List.sublistView(part, off, end));
+        sent += end - off;
+        onProgress?.call(sent, total);
+      }
+    }
+    final (status, body) = await api.readHttpResponse(timeoutMs: 120000);
+    if (status != 200) throw StateError('Printer answered HTTP $status');
+    return IppResponse.decode(body);
+  }
+
+  int nextIppRequestId() => _ippRequestId++;
+
+  /// Chooses the printer language manually (null = automatic) and reconnects.
+  Future<void> applyDriverChoice() async {
+    if (device == null) return;
+    await disconnect();
+    await refresh();
+  }
 
   Future<void> abort() async {
     try {

@@ -1,59 +1,58 @@
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import '../printer/jbig_encoder.dart';
-import '../printer/mono_bitmap.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 
-/// Everything needed to turn an RGBA page raster into a JBIG BIE.
+import '../printer/drivers/driver.dart';
+import '../printer/drivers/raster_util.dart';
+
+/// Everything needed to turn an RGBA page raster into printer bytes.
 class EncodeRequest {
   EncodeRequest({
     required this.rgba,
     required this.width,
     required this.height,
-    required this.pageWidthDots,
-    required this.pageHeightDots,
-    required this.mode,
-    required this.darkness,
-    required this.autoLevels,
+    required this.dpi,
+    required this.driverId,
+    required this.config,
+    required this.pageIndex,
   });
 
   final TransferableTypedData rgba;
   final int width;
   final int height;
-  final int pageWidthDots;
-  final int pageHeightDots;
-  final HalftoneMode mode;
-  final double darkness;
-  final bool autoLevels;
+  final double dpi;
+  final String driverId;
+  final JobConfig config;
+  final int pageIndex;
 }
 
 class EncodedPage {
-  EncodedPage(this.bie, this.realWidth, this.blackDots);
-  final Uint8List bie;
-  final int realWidth;
-  final int blackDots;
+  EncodedPage(this.bytes);
+
+  /// Printer bytes for one sheet (driver specific).
+  final Uint8List bytes;
 }
 
 /// Runs [encodePageSync] on a background isolate.
-Future<EncodedPage> encodePage(EncodeRequest r) => Isolate.run(() => encodePageSync(r));
+///
+/// Debug builds started from an IDE run with "pause isolates on start": every
+/// new isolate waits until the debugger resumes it. Once the phone is
+/// unplugged from the PC (to plug the printer in) no debugger is left, so a
+/// background isolate would never start. Debug builds therefore encode on the
+/// main isolate (slower UI while encoding, but no hang).
+Future<EncodedPage> encodePage(EncodeRequest r) {
+  if (kDebugMode) {
+    return Future<void>.delayed(const Duration(milliseconds: 16)).then((_) => encodePageSync(r));
+  }
+  return Isolate.run(() => encodePageSync(r));
+}
 
 EncodedPage encodePageSync(EncodeRequest r) {
   final rgba = r.rgba.materialize().asUint8List();
-  final gray = rgbaToGray(rgba, r.width, r.height);
-  if (r.autoLevels) stretchLevels(gray);
-  final mono = halftonePage(
-    gray: gray,
-    srcWidth: r.width,
-    srcHeight: r.height,
-    pageWidth: r.pageWidthDots,
-    pageHeight: r.pageHeightDots,
-    mode: r.mode,
-    darkness: r.darkness,
-  );
-  final bie = JbigEncoder.encode(mono.data, mono.width, mono.height);
-  return EncodedPage(bie, r.pageWidthDots, mono.countBlack());
+  final page = PageRaster(rgba: rgba, width: r.width, height: r.height, dpi: r.dpi);
+  return EncodedPage(driverById(r.driverId).encodePage(page, r.config, r.pageIndex));
 }
-
 /// Rec. 601 luma, composited over white.
 Uint8List rgbaToGray(Uint8List rgba, int w, int h) {
   final n = w * h;

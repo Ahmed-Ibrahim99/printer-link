@@ -26,6 +26,19 @@ class MainActivity : FlutterActivity() {
                         val copy = synchronized(pending) { pending.toList().also { pending.clear() } }
                         result.success(copy)
                     }
+                    "saveToDownloads" -> {
+                        val path = call.argument<String>("path")!!
+                        val name = call.argument<String>("name")!!
+                        val mime = call.argument<String>("mime") ?: "application/octet-stream"
+                        io.execute {
+                            try {
+                                val uri = saveToDownloads(File(path), name, mime)
+                                runOnUiThread { result.success(uri) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("SAVE_FAILED", e.message, null) }
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -80,6 +93,33 @@ class MainActivity : FlutterActivity() {
             if (out.isEmpty()) return@execute
             synchronized(pending) { pending.addAll(out) }
             if (notify) runOnUiThread { share?.invokeMethod("filesShared", null) }
+        }
+    }
+
+    /** Copies [src] into the public Downloads/LaserLink folder (MediaStore). */
+    private fun saveToDownloads(src: File, name: String, mime: String): String {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/LaserLink")
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create the file")
+            resolver.openOutputStream(uri)?.use { out -> src.inputStream().use { it.copyTo(out) } }
+            values.clear()
+            values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            return "Download/LaserLink/$name"
+        } else {
+            // Before Android 10 a public folder needs a storage permission;
+            // use the app's own Downloads folder instead.
+            val dir = File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "LaserLink").apply { mkdirs() }
+            val dst = File(dir, name)
+            src.copyTo(dst, overwrite = true)
+            return dst.absolutePath
         }
     }
 

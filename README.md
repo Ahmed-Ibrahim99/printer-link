@@ -1,10 +1,33 @@
 # LaserLink
 
-Print photos, PDFs and notes from an Android phone to an **HP LaserJet P1102** over a
-USB OTG cable — no Wi‑Fi, no PC, no drivers.
+Print photos, PDFs and notes from an Android phone to a USB printer over a USB OTG
+cable — no Wi‑Fi, no PC, no drivers. Scan with Canon PIXMA multifunction printers.
+Light and dark mode.
 
 Design: Figma file "LaserLink – USB Print for HP LaserJet P1102"
-(https://www.figma.com/design/R8qCVcw4UfHsS2RLmXj0uo).
+(https://www.figma.com/design/R8qCVcw4UfHsS2RLmXj0uo), including dark variants.
+
+## Supported printers
+
+The app reads the printer's IEEE‑1284 device id and USB interfaces and picks a driver
+automatically (it can be changed in Settings › Printer language):
+
+| Driver | Printers | Status |
+|---|---|---|
+| HP ZjStream (JBIG) | HP LaserJet Pro P1102 / P1102w / P1106 / P1108 / P1566 / P1606dn | Tested on a real P1102 |
+| Canon PIXMA BJ raster | Canon PIXMA MP140 / MP150 / MP160 / MP180, iP1800 family (colour + black) | From Gutenprint's MP150-family protocol; to be verified on hardware |
+| PCL 5 raster | HP LaserJets with PCL, Brother / Samsung / Kyocera / Ricoh / Lexmark lasers with PCL | Unit tested |
+| PostScript | Any PostScript printer | Unit tested |
+| Driverless IPP over USB (PWG raster / JPEG) | IPP Everywhere / Mopria / AirPrint printers (most models since ~2015) | Unit tested |
+
+Host-based printers with other proprietary languages (e.g. Canon CAPT lasers, Brother
+HBP, Samsung SPL/QPDL, Epson ESC/P‑R inkjets without IPP) are not supported.
+
+## Scanning
+
+Canon PIXMA generation‑2 scanners (MP140 and siblings) are driven directly over USB with
+the PIXMA protocol (as documented by SANE's pixma backend): colour or grey, 150/300/600
+dpi, A4 or Letter. Scans can be printed, saved to Downloads/LaserLink or shared.
 
 ## How it works
 

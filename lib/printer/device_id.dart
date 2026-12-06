@@ -40,9 +40,9 @@ class DeviceId {
     final m = model ?? description;
     if (m == null) return 'USB printer';
     var n = m.replaceAll('Professional ', '').replaceAll('  ', ' ').trim();
-    if (!n.toUpperCase().startsWith('HP') && (manufacturer ?? '').toLowerCase().contains('hewlett')) {
-      n = 'HP $n';
-    }
+    final mfg = (manufacturer ?? '').trim();
+    final brand = mfg.toLowerCase().contains('hewlett') ? 'HP' : mfg.split(RegExp(r'\s+')).first;
+    if (brand.isNotEmpty && !n.toLowerCase().startsWith(brand.toLowerCase())) n = '$brand $n';
     return n;
   }
 

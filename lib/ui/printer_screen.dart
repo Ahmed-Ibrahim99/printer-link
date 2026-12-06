@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../app_scope.dart';
 import '../print/print_source.dart';
-import '../printer/device_id.dart';
+import '../data/app_store.dart';
+import '../printer/drivers/driver.dart';
 import '../printer/printer_controller.dart';
 import '../printer/zjs_writer.dart';
 import 'connect_screen.dart';
@@ -33,8 +34,7 @@ class PrinterScreen extends StatelessWidget {
               ConnState.busy => (ChipTone.busy, 'Printing'),
               ConnState.error || ConnState.smartInstall => (ChipTone.error, p.statusText),
               _ => (ChipTone.offline, p.statusText),
-            };
-            final support = id?.support;
+            };
             return Column(children: [
               const TopBar(title: 'Printer'),
               Expanded(
@@ -65,15 +65,49 @@ class PrinterScreen extends StatelessWidget {
                         if (p.lastStatus?.display != null) _kv('Printer says', p.lastStatus!.friendly),
                       ]),
                     ),
-                    if (support == PrinterSupport.unknown) ...[
+                    if (p.isConnected && p.detectedDriverId == null && !p.driverIsManual) ...[
                       const SizedBox(height: 12),
                       _Tip(
                         color: AppColors.warningBg,
                         iconColor: AppColors.warning,
-                        text:
-                            'This printer did not report the ZjStream language. LaserLink is built for the HP LaserJet P1100/P1560/P1600 family; other models may not print.',
+                        text: 'LaserLink could not tell which language this printer speaks and is trying '
+                            '${p.driver.name}. If nothing prints, choose another one under Printer language.',
                       ),
                     ],
+                    if (p.isConnected) ...[
+                      const SizedBox(height: 16),
+                      AppCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                        child: SettingRow(
+                          icon: Icons.translate_rounded,
+                          title: 'Printer language',
+                          subtitle: p.driverIsManual ? '${p.driver.name} (chosen by you)' : '${p.driver.name} (automatic)',
+                          divider: false,
+                          trailing: Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
+                          onTap: () => _chooseDriver(context, p, store),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      child: SettingRow(
+                        icon: AppColors.isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                        title: 'Appearance',
+                        subtitle: 'Light, dark or follow the phone',
+                        divider: false,
+                        stacked: true,
+                        trailing: Segmented<AppearanceMode>(
+                          options: const {
+                            AppearanceMode.system: 'System',
+                            AppearanceMode.light: 'Light',
+                            AppearanceMode.dark: 'Dark',
+                          },
+                          value: store.appearance,
+                          onChanged: store.setAppearance,
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     AppCard(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -82,7 +116,7 @@ class PrinterScreen extends StatelessWidget {
                           icon: Icons.description_outlined,
                           title: 'Print test page',
                           subtitle: 'Check the connection and quality',
-                          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
+                          trailing: Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
                           onTap: () {
                             final src = TestPageSource(printerName: p.displayName, details: {
                               'Connection': dev == null ? 'not connected' : 'USB ${dev.vidPid}',
@@ -124,13 +158,13 @@ class PrinterScreen extends StatelessWidget {
                           title: 'Help & troubleshooting',
                           subtitle: 'Smart Install, OTG tips',
                           divider: false,
-                          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
+                          trailing: Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
                         ),
                       ]),
                     ),
                     const SizedBox(height: 12),
-                    const _Tip(
+                    _Tip(
                       color: AppColors.warningBg,
                       iconColor: AppColors.warning,
                       text: 'Printer shows up as a CD-ROM? Turn off HP Smart Install once from a PC, or open Connect and tap “Switch to printer mode”.',
@@ -193,6 +227,40 @@ class PrinterScreen extends StatelessWidget {
       ),
     );
   }
+
+  static Future<void> _chooseDriver(BuildContext context, PrinterController p, AppStore store) async {
+    final dev = p.device;
+    if (dev == null) return;
+    final detected = p.detectedDriverId == null ? null : driverById(p.detectedDriverId);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          Text('Printer language', style: AppText.title),
+          const SizedBox(height: 4),
+          Text('Pick what your printer understands. Automatic is right for most printers.',
+              style: AppText.caption.copyWith(color: AppColors.ink2)),
+          const SizedBox(height: 8),
+          _driverTile(c, 'auto', 'Automatic', detected == null ? 'Could not detect, uses PCL' : 'Detected: ${detected.name}',
+              !p.driverIsManual),
+          for (final d in allDrivers) _driverTile(c, d.id, d.name, d.description, p.driverIsManual && p.driver.id == d.id),
+        ]),
+      ),
+    );
+    if (picked == null) return;
+    await store.setDriverOverride(dev.vidPid, picked == 'auto' ? null : picked);
+    await p.applyDriverChoice();
+  }
+
+  static Widget _driverTile(BuildContext c, String id, String title, String sub, bool selected) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(title, style: AppText.bodyStrong),
+        subtitle: Text(sub, style: AppText.caption.copyWith(color: AppColors.ink2)),
+        trailing: selected ? Icon(Icons.check_circle_rounded, color: AppColors.primary) : null,
+        onTap: () => Navigator.pop(c, id),
+      );
 
   static Widget _kv(String k, String v) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),

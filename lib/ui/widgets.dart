@@ -75,21 +75,23 @@ class LlButton extends StatelessWidget {
 /// Rounded square holding an icon.
 class IconBox extends StatelessWidget {
   const IconBox(this.icon,
-      {super.key, this.size = 44, this.bg = AppColors.tint, this.fg = AppColors.primary, this.radius = 14});
+      {super.key, this.size = 44, this.bg, this.fg, this.radius = 14});
 
   final IconData icon;
   final double size;
-  final Color bg;
-  final Color fg;
+
+  /// Defaults to the palette's tint / primary colours.
+  final Color? bg;
+  final Color? fg;
   final double radius;
 
   @override
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(radius)),
+        decoration: BoxDecoration(color: bg ?? AppColors.tint, borderRadius: BorderRadius.circular(radius)),
         alignment: Alignment.center,
-        child: Icon(icon, size: size * 0.5, color: fg),
+        child: Icon(icon, size: size * 0.5, color: fg ?? AppColors.primary),
       );
 }
 
@@ -178,7 +180,7 @@ class AppCard extends StatelessWidget {
           color: color ?? AppColors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: AppColors.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: Padding(padding: padding, child: child),
@@ -199,7 +201,7 @@ class ActionTile extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: AppColors.surface,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.border)),
+            borderRadius: BorderRadius.circular(20), side: BorderSide(color: AppColors.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -273,7 +275,7 @@ class SettingRow extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-          border: divider ? const Border(bottom: BorderSide(color: AppColors.border)) : null),
+          border: divider ? Border(bottom: BorderSide(color: AppColors.border)) : null),
       child: onTap == null ? row : InkWell(onTap: onTap, child: row),
     );
   }
@@ -396,9 +398,9 @@ class TopBar extends StatelessWidget {
 
 /// Small rounded pill used in top bars.
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.color = AppColors.ink, this.onTap});
+  const Pill(this.text, {super.key, this.color, this.onTap});
   final String text;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
 
   @override
@@ -410,7 +412,7 @@ class Pill extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            child: Text(text, style: AppText.label.copyWith(color: color)),
+            child: Text(text, style: AppText.label.copyWith(color: color ?? AppColors.ink)),
           ),
         ),
       );
@@ -423,7 +425,7 @@ class BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
           boxShadow: [BoxShadow(color: Color(0x140D1433), blurRadius: 20, offset: Offset(0, -6))],
         ),

@@ -16,6 +16,7 @@ class PrintSettings {
     this.halftone = HalftoneMode.document,
     this.autoLevels = false,
     this.pages,
+    this.color = true,
   });
 
   final PaperSize paper;
@@ -34,6 +35,9 @@ class PrintSettings {
   /// Zero based page indices to print, or null for all pages.
   final List<int>? pages;
 
+  /// Print in colour when the printer supports it.
+  final bool color;
+
   /// Additional software darkening derived from [density] (-0.5 .. 0.5).
   double get darkness => (density - 3) * 0.25;
 
@@ -51,6 +55,7 @@ class PrintSettings {
     bool? autoLevels,
     List<int>? pages,
     bool clearPages = false,
+    bool? color,
   }) =>
       PrintSettings(
         paper: paper ?? this.paper,
@@ -62,6 +67,7 @@ class PrintSettings {
         halftone: halftone ?? this.halftone,
         autoLevels: autoLevels ?? this.autoLevels,
         pages: clearPages ? null : (pages ?? this.pages),
+        color: color ?? this.color,
       );
 
   List<int> selectedPages(int pageCount) {

@@ -37,6 +37,7 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
         private const val ACTION_USB_PERMISSION = "com.laserlink.laserlink.USB_PERMISSION"
         private const val USB_CLASS_PRINTER = 7
         private const val USB_CLASS_MASS_STORAGE = 8
+        private const val USB_CLASS_VENDOR = 0xff
         private const val CHUNK = 16384
     }
 
@@ -53,6 +54,7 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
     private var outEp: UsbEndpoint? = null
     private var inEp: UsbEndpoint? = null
     private var readerThread: Thread? = null
+    private var ippMode = false
     private val readerRunning = AtomicBoolean(false)
     private val cancelWrite = AtomicBoolean(false)
     private val pendingPermission = mutableMapOf<String, MutableList<MethodChannel.Result>>()
@@ -137,7 +139,17 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
             when (call.method) {
                 "listDevices" -> result.success(usbManager.deviceList.values.map { describe(it) })
                 "requestPermission" -> requestPermission(call.argument<String>("name")!!, result)
-                "open" -> result.success(open(call.argument<String>("name")!!))
+                "open" -> result.success(open(call.argument<String>("name")!!, call.argument<String>("mode") ?: "raw"))
+                "readHttpResponse" -> readHttpResponse(call.argument<Int>("timeoutMs") ?: 60000, result)
+                "scannerOpen" -> result.success(scannerOpen(call.argument<String>("name")!!))
+                "scannerClose" -> { closeScanner(); result.success(true) }
+                "scannerWrite" -> scannerWrite(
+                    call.argument<ByteArray>("data")!!, call.argument<Int>("timeoutMs") ?: 2000, result
+                )
+                "scannerRead" -> scannerRead(
+                    call.argument<Int>("max") ?: 512, call.argument<Int>("timeoutMs") ?: 1000,
+                    call.argument<Boolean>("interrupt") ?: false, result
+                )
                 "close" -> { closeInternal(); result.success(true) }
                 "getDeviceId" -> result.success(readDeviceId())
                 "getPortStatus" -> result.success(readPortStatus())
@@ -161,13 +173,38 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
         if (Build.VERSION.SDK_INT >= 33) getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
         else @Suppress("DEPRECATION") getParcelableExtra(UsbManager.EXTRA_DEVICE)
 
+    private fun hasBulkPair(itf: UsbInterface): Boolean {
+        var o = false
+        var i = false
+        for (e in 0 until itf.endpointCount) {
+            val ep = itf.getEndpoint(e)
+            if (ep.type != UsbConstants.USB_ENDPOINT_XFER_BULK) continue
+            if (ep.direction == UsbConstants.USB_DIR_OUT) o = true else i = true
+        }
+        return o && i
+    }
+
     private fun describe(d: UsbDevice): Map<String, Any?> {
         var printer = false
         var storage = false
+        var ippUsb = false
+        var rawPrinter = false
+        var scanner = false
+        val itfs = mutableListOf<Map<String, Int>>()
         for (i in 0 until d.interfaceCount) {
-            when (d.getInterface(i).interfaceClass) {
-                USB_CLASS_PRINTER -> printer = true
+            val itf = d.getInterface(i)
+            itfs.add(mapOf(
+                "id" to itf.id, "alt" to itf.alternateSetting,
+                "cls" to itf.interfaceClass, "sub" to itf.interfaceSubclass, "proto" to itf.interfaceProtocol,
+            ))
+            when (itf.interfaceClass) {
+                USB_CLASS_PRINTER -> {
+                    printer = true
+                    if (itf.interfaceProtocol == 4) ippUsb = true else rawPrinter = true
+                }
                 USB_CLASS_MASS_STORAGE -> storage = true
+                // Canon PIXMA (and most MFP) scanners: vendor specific class with bulk in/out
+                USB_CLASS_VENDOR -> if (hasBulkPair(itf)) scanner = true
             }
         }
         val hasPerm = usbManager.hasPermission(d)
@@ -182,6 +219,10 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
             "isPrinter" to (printer || d.deviceClass == USB_CLASS_PRINTER),
             "hasMassStorage" to storage,
             "interfaceCount" to d.interfaceCount,
+            "hasIppUsb" to ippUsb,
+            "hasRawPrinter" to rawPrinter,
+            "hasScanner" to scanner,
+            "interfaces" to itfs,
         )
     }
 
@@ -202,18 +243,32 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
         usbManager.requestPermission(dev, pi)
     }
 
-    private fun open(name: String): Map<String, Any?> {
+    /**
+     * Opens the printer. [mode] "raw" uses a classic printer interface
+     * (protocol 2 preferred, then 1; IPP-USB only when nothing else exists),
+     * "ipp" uses an IPP-over-USB interface (protocol 4).
+     */
+    private fun open(name: String, mode: String = "raw"): Map<String, Any?> {
         closeInternal()
         val dev = findDevice(name)
         if (!usbManager.hasPermission(dev)) throw IllegalStateException("No permission for USB device")
 
-        // Prefer a bidirectional (protocol 2) printer interface, else any class 7 one.
         var chosen: UsbInterface? = null
+        fun score(itf: UsbInterface): Int = when {
+            mode == "ipp" -> if (itf.interfaceProtocol == 4) 3 else 0
+            itf.interfaceProtocol == 2 -> 3
+            itf.interfaceProtocol == 1 -> 2
+            itf.interfaceProtocol == 4 -> 1
+            else -> 2
+        }
         for (i in 0 until dev.interfaceCount) {
             val itf = dev.getInterface(i)
-            if (itf.interfaceClass != USB_CLASS_PRINTER) continue
-            if (chosen == null || (itf.interfaceProtocol == 2 && chosen.interfaceProtocol != 2)) chosen = itf
+            if (itf.interfaceClass != USB_CLASS_PRINTER || !hasBulkPairOrOut(itf)) continue
+            val s = score(itf)
+            if (s == 0) continue
+            if (chosen == null || s > score(chosen)) chosen = itf
         }
+        ippMode = chosen?.interfaceProtocol == 4
         val itf = chosen ?: throw IllegalStateException(
             "This USB device has no printer interface (HP Smart Install mode?)"
         )
@@ -238,15 +293,26 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
             throw IllegalStateException("Printer interface has no bulk OUT endpoint")
         }
         device = dev; connection = conn; printerIf = itf; outEp = o; inEp = i
-        startReader()
+        // The IPP channel carries HTTP responses on its IN endpoint, so no
+        // background status reader there.
+        if (!ippMode) startReader()
         return mapOf(
             "device" to describe(dev),
             "interface" to itf.id,
             "alternate" to itf.alternateSetting,
             "protocol" to itf.interfaceProtocol,
+            "ipp" to ippMode,
             "bidirectional" to (i != null),
             "deviceId" to readDeviceId(),
         )
+    }
+
+    private fun hasBulkPairOrOut(itf: UsbInterface): Boolean {
+        for (e in 0 until itf.endpointCount) {
+            val ep = itf.getEndpoint(e)
+            if (ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK && ep.direction == UsbConstants.USB_DIR_OUT) return true
+        }
+        return false
     }
 
     private fun closeInternal() {
@@ -254,13 +320,173 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
         cancelWrite.set(true)
         readerThread?.let { try { it.join(800) } catch (_: Exception) {} }
         readerThread = null
+        closeScanner()
         val c = connection
         val itf = printerIf
         if (c != null) {
             try { if (itf != null) c.releaseInterface(itf) } catch (_: Exception) {}
             try { c.close() } catch (_: Exception) {}
         }
-        connection = null; printerIf = null; outEp = null; inEp = null; device = null
+        connection = null; printerIf = null; outEp = null; inEp = null; device = null; ippMode = false
+    }
+
+    // ------------------------------------------------------------ IPP-USB
+
+    /**
+     * Reads one HTTP/1.1 response from the IPP-USB IN endpoint (after the
+     * request was written with "write"). Returns {status, body}.
+     */
+    private fun readHttpResponse(timeoutMs: Int, result: MethodChannel.Result) {
+        val c = requireOpen()
+        val ep = inEp ?: throw IllegalStateException("IPP interface has no IN endpoint")
+        ioExecutor.execute {
+            try {
+                val deadline = System.currentTimeMillis() + timeoutMs
+                val acc = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16384)
+                fun fill(): Boolean {
+                    while (System.currentTimeMillis() < deadline) {
+                        val n = c.bulkTransfer(ep, buf, buf.size, 1000)
+                        if (n > 0) { acc.write(buf, 0, n); return true }
+                    }
+                    return false
+                }
+                var headerEnd = -1
+                while (headerEnd < 0) {
+                    if (!fill()) throw IllegalStateException("Printer did not answer (HTTP)")
+                    headerEnd = indexOf(acc.toByteArray(), "\r\n\r\n".toByteArray())
+                }
+                val all0 = acc.toByteArray()
+                val head = String(all0, 0, headerEnd, Charsets.ISO_8859_1)
+                val status = Regex("^HTTP/1\\.[01] (\\d{3})").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+                val lenMatch = Regex("(?im)^content-length:\\s*(\\d+)").find(head)
+                val chunked = Regex("(?im)^transfer-encoding:\\s*chunked").containsMatchIn(head)
+                val bodyStart = headerEnd + 4
+                val body: ByteArray
+                if (lenMatch != null) {
+                    val len = lenMatch.groupValues[1].toInt()
+                    while (acc.size() - bodyStart < len) {
+                        if (!fill()) throw IllegalStateException("HTTP body incomplete")
+                    }
+                    body = acc.toByteArray().copyOfRange(bodyStart, bodyStart + len)
+                } else if (chunked) {
+                    val out = java.io.ByteArrayOutputStream()
+                    var pos = bodyStart
+                    while (true) {
+                        var data = acc.toByteArray()
+                        var lineEnd = indexOf(data, "\r\n".toByteArray(), pos)
+                        while (lineEnd < 0) { if (!fill()) throw IllegalStateException("HTTP chunk incomplete"); data = acc.toByteArray(); lineEnd = indexOf(data, "\r\n".toByteArray(), pos) }
+                        val size = String(data, pos, lineEnd - pos, Charsets.ISO_8859_1).trim().split(";")[0].toInt(16)
+                        pos = lineEnd + 2
+                        if (size == 0) break
+                        while (acc.size() < pos + size + 2) { if (!fill()) throw IllegalStateException("HTTP chunk incomplete") }
+                        data = acc.toByteArray()
+                        out.write(data, pos, size)
+                        pos += size + 2
+                    }
+                    body = out.toByteArray()
+                } else {
+                    body = ByteArray(0)
+                }
+                main.post { result.success(mapOf("status" to status, "body" to body)) }
+            } catch (e: Exception) {
+                main.post { result.error("IPP_ERROR", e.message ?: e.toString(), null) }
+            }
+        }
+    }
+
+    private fun indexOf(data: ByteArray, pat: ByteArray, from: Int = 0): Int {
+        outer@ for (i in from..data.size - pat.size) {
+            for (j in pat.indices) if (data[i + j] != pat[j]) continue@outer
+            return i
+        }
+        return -1
+    }
+
+    // ------------------------------------------------------------ scanner
+
+    private var scanConn: UsbDeviceConnection? = null
+    private var scanOwnConn = false
+    private var scanIf: UsbInterface? = null
+    private var scanOut: UsbEndpoint? = null
+    private var scanIn: UsbEndpoint? = null
+    private var scanInt: UsbEndpoint? = null
+
+    /** Claims the vendor-specific scanner interface of an MFP (Canon PIXMA). */
+    private fun scannerOpen(name: String): Map<String, Any?> {
+        closeScanner()
+        val dev = findDevice(name)
+        if (!usbManager.hasPermission(dev)) throw IllegalStateException("No permission for USB device")
+        var itf: UsbInterface? = null
+        for (i in 0 until dev.interfaceCount) {
+            val x = dev.getInterface(i)
+            if (x.interfaceClass == USB_CLASS_VENDOR && hasBulkPair(x)) { itf = x; break }
+        }
+        val sItf = itf ?: throw IllegalStateException("This device has no scanner interface")
+        val shared = connection != null && device?.deviceName == dev.deviceName
+        val conn = if (shared) connection!! else (usbManager.openDevice(dev)
+            ?: throw IllegalStateException("Could not open USB device"))
+        if (!conn.claimInterface(sItf, true)) {
+            if (!shared) conn.close()
+            throw IllegalStateException("Could not claim the scanner interface")
+        }
+        for (e in 0 until sItf.endpointCount) {
+            val ep = sItf.getEndpoint(e)
+            when {
+                ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK && ep.direction == UsbConstants.USB_DIR_OUT && scanOut == null -> scanOut = ep
+                ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK && ep.direction == UsbConstants.USB_DIR_IN && scanIn == null -> scanIn = ep
+                ep.type == UsbConstants.USB_ENDPOINT_XFER_INT && ep.direction == UsbConstants.USB_DIR_IN && scanInt == null -> scanInt = ep
+            }
+        }
+        scanConn = conn; scanOwnConn = !shared; scanIf = sItf
+        return mapOf("interface" to sItf.id, "hasInterrupt" to (scanInt != null),
+            "maxPacket" to (scanIn?.maxPacketSize ?: 512))
+    }
+
+    private fun closeScanner() {
+        val c = scanConn ?: return
+        try { scanIf?.let { c.releaseInterface(it) } } catch (_: Exception) {}
+        if (scanOwnConn) try { c.close() } catch (_: Exception) {}
+        scanConn = null; scanIf = null; scanOut = null; scanIn = null; scanInt = null; scanOwnConn = false
+    }
+
+    private fun scannerWrite(data: ByteArray, timeoutMs: Int, result: MethodChannel.Result) {
+        val c = scanConn ?: throw IllegalStateException("Scanner is not open")
+        val ep = scanOut ?: throw IllegalStateException("No scanner OUT endpoint")
+        ioExecutor.execute {
+            var off = 0
+            var err: String? = null
+            while (off < data.size) {
+                val n = c.bulkTransfer(ep, data, off, minOf(CHUNK, data.size - off), timeoutMs)
+                if (n <= 0) { err = "TIMEOUT"; break }
+                off += n
+            }
+            val w = off
+            val e = err
+            main.post { if (e == null) result.success(w) else result.error(e, "Scanner write failed", w) }
+        }
+    }
+
+    /** One bulk IN read of up to [max] bytes; returns an empty array on timeout. */
+    private fun scannerRead(max: Int, timeoutMs: Int, interrupt: Boolean, result: MethodChannel.Result) {
+        val c = scanConn ?: throw IllegalStateException("Scanner is not open")
+        val ep = (if (interrupt) scanInt else scanIn) ?: run { result.success(ByteArray(0)); return }
+        ioExecutor.execute {
+            val buf = ByteArray(max)
+            var total = 0
+            // Read until a short packet ends the transfer or the buffer is full.
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (total < max) {
+                val left = (deadline - System.currentTimeMillis()).toInt()
+                if (left <= 0 && total == 0) break
+                val n = c.bulkTransfer(ep, buf, total, minOf(CHUNK, max - total), maxOf(left, 50))
+                if (n <= 0) break
+                total += n
+                if (n % ep.maxPacketSize != 0 || interrupt) break
+            }
+            val out = buf.copyOf(total)
+            main.post { result.success(out) }
+        }
     }
 
     private fun requireOpen(): UsbDeviceConnection =
