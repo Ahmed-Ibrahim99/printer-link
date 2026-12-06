@@ -106,9 +106,9 @@ class _ScanScreenState extends State<ScanScreen> {
     final f = _result;
     if (f == null) return;
     try {
-      final where = await const MethodChannel('laserlink/share').invokeMethod<String>('saveToDownloads', {
+      final where = await const MethodChannel('printlink/share').invokeMethod<String>('saveToDownloads', {
         'path': f.path,
-        'name': 'LaserLink_${DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '-')}.jpg',
+        'name': 'PrintLink_${DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '-')}.jpg',
         'mime': 'image/jpeg',
       });
       if (mounted) {
@@ -122,7 +122,7 @@ class _ScanScreenState extends State<ScanScreen> {
   Future<void> _share() async {
     final f = _result;
     if (f == null) return;
-    await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'image/jpeg')], text: 'Scanned with LaserLink'));
+    await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'image/jpeg')], text: 'Scanned with PrintLink'));
   }
 
   Future<void> _print() async {

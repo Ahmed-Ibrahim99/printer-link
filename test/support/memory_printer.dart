@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:laserlink/printer/usb_printer.dart';
+import 'package:printlink/printer/usb_printer.dart';
 
 /// In-memory fake of the USB layer for tests.
 class MemoryPrinterApi implements UsbPrinterApi {

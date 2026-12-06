@@ -234,7 +234,7 @@ IppRequest getPrinterAttributesRequest(int id) {
 IppRequest printJobRequest(int id,
     {required String jobName, required String format, bool color = false, String? media, int copies = 1}) {
   final r = IppRequest.standard(IppOp.printJob, id);
-  r.add(IppTag.operationAttributes, IppTag.nameWithoutLanguage, 'requesting-user-name', 'laserlink');
+  r.add(IppTag.operationAttributes, IppTag.nameWithoutLanguage, 'requesting-user-name', 'printlink');
   r.add(IppTag.operationAttributes, IppTag.nameWithoutLanguage, 'job-name', jobName);
   r.add(IppTag.operationAttributes, IppTag.mimeMediaType, 'document-format', format);
   if (media != null) r.add(IppTag.jobAttributes, IppTag.keyword, 'media', media);

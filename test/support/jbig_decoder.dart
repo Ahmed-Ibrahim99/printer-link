@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:laserlink/printer/mono_bitmap.dart';
+import 'package:printlink/printer/mono_bitmap.dart';
 
 /// Test-only JBIG1 decoder (single plane, D = 0, two- or three-line
 /// template without AT moves, TPBON) written from the T.82 decoding

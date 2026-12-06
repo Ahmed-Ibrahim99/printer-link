@@ -2,9 +2,9 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laserlink/printer/printer_controller.dart';
-import 'package:laserlink/printer/usb_printer.dart';
-import 'package:laserlink/scan/pixma_scanner.dart';
+import 'package:printlink/printer/printer_controller.dart';
+import 'package:printlink/printer/usb_printer.dart';
+import 'package:printlink/scan/pixma_scanner.dart';
 
 import 'support/memory_printer.dart';
 

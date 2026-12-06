@@ -16,7 +16,7 @@ class HelpScreen extends StatelessWidget {
     (
       Icons.devices_other_rounded,
       'Which printers work?',
-      'LaserLink picks the right language automatically: HP host-based LaserJets (P1102, P1566, P1606…), '
+      'PrintLink picks the right language automatically: HP host-based LaserJets (P1102, P1566, P1606…), '
           'Canon PIXMA inkjets of the MP140 / MP150 family, PCL lasers (HP, Brother, Samsung, Kyocera…), '
           'PostScript printers and modern driverless printers (IPP over USB). Printers that only speak a secret '
           'language of their own (for example Canon LBP lasers) are not supported.'

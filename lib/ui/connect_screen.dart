@@ -92,11 +92,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
             };
             final text = switch (state) {
               ConnState.needsPermission =>
-                'Android needs your permission before LaserLink can talk to the printer. Tap the button and choose “OK”.',
+                'Android needs your permission before PrintLink can talk to the printer. Tap the button and choose “OK”.',
               ConnState.smartInstall =>
-                'The printer is in HP Smart Install mode and shows up as a CD-ROM. LaserLink can switch it to printer mode.',
+                'The printer is in HP Smart Install mode and shows up as a CD-ROM. PrintLink can switch it to printer mode.',
               ConnState.error => p.error ?? 'Something went wrong. Unplug the cable, plug it back in and try again.',
-              _ => 'Connect your printer to the phone with its USB cable and an OTG adapter. LaserLink works with HP, Canon, Brother and most other USB printers. No Wi-Fi or drivers needed.',
+              _ => 'Connect your printer to the phone with its USB cable and an OTG adapter. PrintLink works with HP, Canon, Brother and most other USB printers. No Wi-Fi or drivers needed.',
             };
             return Column(children: [
               const TopBar(title: 'Connect printer'),

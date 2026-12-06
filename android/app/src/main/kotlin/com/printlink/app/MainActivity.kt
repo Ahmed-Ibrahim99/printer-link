@@ -1,4 +1,4 @@
-package com.laserlink.laserlink
+package com.printlink.app
 
 import android.content.Intent
 import android.net.Uri
@@ -19,7 +19,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         usb = UsbPrinterPlugin(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
-        share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "laserlink/share").apply {
+        share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "printlink/share").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "takeSharedFiles" -> {
@@ -96,13 +96,13 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Copies [src] into the public Downloads/LaserLink folder (MediaStore). */
+    /** Copies [src] into the public Downloads/PrintLink folder (MediaStore). */
     private fun saveToDownloads(src: File, name: String, mime: String): String {
         if (Build.VERSION.SDK_INT >= 29) {
             val values = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/LaserLink")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/PrintLink")
                 put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val resolver = contentResolver
@@ -112,11 +112,11 @@ class MainActivity : FlutterActivity() {
             values.clear()
             values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            return "Download/LaserLink/$name"
+            return "Download/PrintLink/$name"
         } else {
             // Before Android 10 a public folder needs a storage permission;
             // use the app's own Downloads folder instead.
-            val dir = File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "LaserLink").apply { mkdirs() }
+            val dir = File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "PrintLink").apply { mkdirs() }
             val dst = File(dir, name)
             src.copyTo(dst, overwrite = true)
             return dst.absolutePath

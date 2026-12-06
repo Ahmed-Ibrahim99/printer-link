@@ -329,7 +329,7 @@ class TestPageSource extends PrintSource {
     }
 
     final m = 10 * s;
-    text('LaserLink', m, m, 30, weight: FontWeight.w800);
+    text('PrintLink', m, m, 30, weight: FontWeight.w800);
     text('USB test page', m, m + 14 * s, 16, weight: FontWeight.w500);
     var y = m + 28 * s;
     text(printerName, m, y, 12, weight: FontWeight.w700);

@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laserlink/printer/jbig_encoder.dart';
-import 'package:laserlink/printer/mono_bitmap.dart';
-import 'package:laserlink/printer/test_pattern.dart';
-import 'package:laserlink/printer/zjs_writer.dart';
+import 'package:printlink/printer/jbig_encoder.dart';
+import 'package:printlink/printer/mono_bitmap.dart';
+import 'package:printlink/printer/test_pattern.dart';
+import 'package:printlink/printer/zjs_writer.dart';
 
 import 'support/jbig_decoder.dart';
 

@@ -9,12 +9,12 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:laserlink/print/page_encoder.dart';
-import 'package:laserlink/print/print_job.dart';
-import 'package:laserlink/print/print_settings.dart';
-import 'package:laserlink/print/print_source.dart';
-import 'package:laserlink/printer/mono_bitmap.dart';
-import 'package:laserlink/printer/printer_controller.dart';
+import 'package:printlink/print/page_encoder.dart';
+import 'package:printlink/print/print_job.dart';
+import 'package:printlink/print/print_settings.dart';
+import 'package:printlink/print/print_source.dart';
+import 'package:printlink/printer/mono_bitmap.dart';
+import 'package:printlink/printer/printer_controller.dart';
 
 import 'support/memory_printer.dart';
 

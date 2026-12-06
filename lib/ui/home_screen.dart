@@ -85,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('$_greeting 👋', style: AppText.label.copyWith(color: AppColors.ink2)),
-                      Text('LaserLink', style: AppText.display),
+                      Text('PrintLink', style: AppText.display),
                     ]),
                   ),
                   _HeaderButton(

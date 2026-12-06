@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'usb_printer.dart';
 
 /// Simulated HP LaserJet P1102 used for emulator testing
-/// (`--dart-define=LASERLINK_FAKE_PRINTER=true`). Every job is saved to
+/// (`--dart-define=PRINTLINK_FAKE_PRINTER=true`). Every job is saved to
 /// `<app documents>/fake_printer/job_N.zjs` so it can be inspected.
 class FakeUsbPrinterApi implements UsbPrinterApi {
   FakeUsbPrinterApi({this.bytesPerSecond = 400 * 1024, this.attached = true});

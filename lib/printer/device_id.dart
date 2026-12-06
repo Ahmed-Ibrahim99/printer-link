@@ -50,7 +50,7 @@ class DeviceId {
       (manufacturer ?? '').toUpperCase() == 'HP' ||
       (model ?? '').toUpperCase().startsWith('HP');
 
-  /// Printers known to speak the ZjStream dialect implemented by LaserLink
+  /// Printers known to speak the ZjStream dialect implemented by PrintLink
   /// (foo2zjs model 2: LaserJet Pro P1100 / P1560 / P1600 families).
   static final RegExp _supported =
       RegExp(r'P\s?1(10[2-9]|56[0-9]|60[0-9])', caseSensitive: false);

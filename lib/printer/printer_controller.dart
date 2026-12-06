@@ -266,7 +266,7 @@ class PrinterController extends ChangeNotifier {
         ipp = IppPrinterInfo.from(r);
         _log('ipp: ${ipp!.makeModel}, formats ${ipp!.formats.join(',')}');
         if (ipp!.bestFormat == null) {
-          throw StateError('The printer accepts none of the formats LaserLink can send '
+          throw StateError('The printer accepts none of the formats PrintLink can send '
               '(${ipp!.formats.join(', ')})');
         }
       } else {

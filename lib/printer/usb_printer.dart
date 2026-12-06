@@ -123,8 +123,8 @@ abstract class UsbPrinterApi {
 }
 
 class ChannelUsbPrinterApi implements UsbPrinterApi {
-  static const _method = MethodChannel('laserlink/usb');
-  static const _events = EventChannel('laserlink/usb_events');
+  static const _method = MethodChannel('printlink/usb');
+  static const _events = EventChannel('printlink/usb_events');
 
   Stream<UsbEvent>? _stream;
 

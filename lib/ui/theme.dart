@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One set of colour tokens (the "Light" or "Dark" mode of the
-/// "LaserLink Colors" variable collection in Figma).
+/// "PrintLink Colors" variable collection in Figma).
 class Palette {
   const Palette({
     required this.brightness,

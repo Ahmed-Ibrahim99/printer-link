@@ -13,9 +13,9 @@ import 'ui/home_screen.dart';
 import 'ui/preview_screen.dart';
 import 'ui/theme.dart';
 
-/// Build with `--dart-define=LASERLINK_FAKE_PRINTER=true` to use a simulated
+/// Build with `--dart-define=PRINTLINK_FAKE_PRINTER=true` to use a simulated
 /// P1102 (for emulators); jobs are then saved to the app's documents folder.
-const bool kFakePrinter = bool.fromEnvironment('LASERLINK_FAKE_PRINTER');
+const bool kFakePrinter = bool.fromEnvironment('PRINTLINK_FAKE_PRINTER');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,24 +26,24 @@ Future<void> main() async {
   printer.addListener(() {
     if (printer.isReady) store.rememberPrinter(printer.displayName, printer.driver.name);
   });
-  runApp(LaserLinkApp(printer: printer, store: store));
+  runApp(PrintLinkApp(printer: printer, store: store));
   printer.start();
 }
 
-class LaserLinkApp extends StatefulWidget {
-  const LaserLinkApp({super.key, required this.printer, required this.store, this.googleFonts = true});
+class PrintLinkApp extends StatefulWidget {
+  const PrintLinkApp({super.key, required this.printer, required this.store, this.googleFonts = true});
 
   final PrinterController printer;
   final AppStore store;
   final bool googleFonts;
 
   @override
-  State<LaserLinkApp> createState() => _LaserLinkAppState();
+  State<PrintLinkApp> createState() => _PrintLinkAppState();
 }
 
-class _LaserLinkAppState extends State<LaserLinkApp> with WidgetsBindingObserver {
+class _PrintLinkAppState extends State<PrintLinkApp> with WidgetsBindingObserver {
   final _nav = GlobalKey<NavigatorState>();
-  static const _share = MethodChannel('laserlink/share');
+  static const _share = MethodChannel('printlink/share');
   late ThemeData _theme;
   late Palette _palette;
 
@@ -156,7 +156,7 @@ class _LaserLinkAppState extends State<LaserLinkApp> with WidgetsBindingObserver
         store: widget.store,
         child: MaterialApp(
           navigatorKey: _nav,
-          title: 'LaserLink',
+          title: 'PrintLink',
           debugShowCheckedModeBanner: false,
           theme: _theme,
           home: const HomeScreen(),

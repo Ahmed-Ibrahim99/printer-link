@@ -70,7 +70,7 @@ class PrinterScreen extends StatelessWidget {
                       _Tip(
                         color: AppColors.warningBg,
                         iconColor: AppColors.warning,
-                        text: 'LaserLink could not tell which language this printer speaks and is trying '
+                        text: 'PrintLink could not tell which language this printer speaks and is trying '
                             '${p.driver.name}. If nothing prints, choose another one under Printer language.',
                       ),
                     ],

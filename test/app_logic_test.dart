@@ -2,17 +2,17 @@ import 'dart:typed_data';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laserlink/print/page_composer.dart';
-import 'package:laserlink/print/page_encoder.dart';
-import 'package:laserlink/print/print_job.dart';
-import 'package:laserlink/print/print_settings.dart';
-import 'package:laserlink/print/print_source.dart';
-import 'package:laserlink/printer/device_id.dart';
-import 'package:laserlink/printer/mono_bitmap.dart';
-import 'package:laserlink/printer/pjl_status.dart';
-import 'package:laserlink/printer/printer_controller.dart';
-import 'package:laserlink/printer/usb_printer.dart';
-import 'package:laserlink/printer/zjs_writer.dart';
+import 'package:printlink/print/page_composer.dart';
+import 'package:printlink/print/page_encoder.dart';
+import 'package:printlink/print/print_job.dart';
+import 'package:printlink/print/print_settings.dart';
+import 'package:printlink/print/print_source.dart';
+import 'package:printlink/printer/device_id.dart';
+import 'package:printlink/printer/mono_bitmap.dart';
+import 'package:printlink/printer/pjl_status.dart';
+import 'package:printlink/printer/printer_controller.dart';
+import 'package:printlink/printer/usb_printer.dart';
+import 'package:printlink/printer/zjs_writer.dart';
 
 import 'printer_protocol_test.dart' show parseJob, bieFromPage;
 import 'support/jbig_decoder.dart';

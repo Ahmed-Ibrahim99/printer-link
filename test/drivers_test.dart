@@ -2,15 +2,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laserlink/printer/device_id.dart';
-import 'package:laserlink/printer/drivers/canon_bj_driver.dart';
-import 'package:laserlink/printer/drivers/driver.dart';
-import 'package:laserlink/printer/drivers/pcl_driver.dart';
-import 'package:laserlink/printer/drivers/ps_driver.dart';
-import 'package:laserlink/printer/drivers/pwg_driver.dart';
-import 'package:laserlink/printer/drivers/raster_util.dart';
-import 'package:laserlink/printer/ipp.dart';
-import 'package:laserlink/printer/zjs_writer.dart';
+import 'package:printlink/printer/device_id.dart';
+import 'package:printlink/printer/drivers/canon_bj_driver.dart';
+import 'package:printlink/printer/drivers/driver.dart';
+import 'package:printlink/printer/drivers/pcl_driver.dart';
+import 'package:printlink/printer/drivers/ps_driver.dart';
+import 'package:printlink/printer/drivers/pwg_driver.dart';
+import 'package:printlink/printer/drivers/raster_util.dart';
+import 'package:printlink/printer/ipp.dart';
+import 'package:printlink/printer/zjs_writer.dart';
 
 /// A synthetic 300 dpi page: white paper with a black box in the top-left
 /// quarter, a red box top-right and a 50% grey band across the middle.

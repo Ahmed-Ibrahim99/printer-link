@@ -1,4 +1,4 @@
-package com.laserlink.laserlink
+package com.printlink.app
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -27,14 +27,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * USB host access to printers (USB printer class 7) for the Flutter side.
  *
- * Method channel "laserlink/usb", event channel "laserlink/usb_events".
+ * Method channel "printlink/usb", event channel "printlink/usb_events".
  */
 class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
     companion object {
-        private const val TAG = "LaserLinkUsb"
-        private const val ACTION_USB_PERMISSION = "com.laserlink.laserlink.USB_PERMISSION"
+        private const val TAG = "PrintLinkUsb"
+        private const val ACTION_USB_PERMISSION = "com.printlink.app.USB_PERMISSION"
         private const val USB_CLASS_PRINTER = 7
         private const val USB_CLASS_MASS_STORAGE = 8
         private const val USB_CLASS_VENDOR = 0xff
@@ -44,8 +44,8 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
     private val usbManager = context.getSystemService(Context.USB_SERVICE) as UsbManager
     private val main = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
-    private val methodChannel = MethodChannel(messenger, "laserlink/usb")
-    private val eventChannel = EventChannel(messenger, "laserlink/usb_events")
+    private val methodChannel = MethodChannel(messenger, "printlink/usb")
+    private val eventChannel = EventChannel(messenger, "printlink/usb_events")
     private var events: EventChannel.EventSink? = null
 
     private var device: UsbDevice? = null

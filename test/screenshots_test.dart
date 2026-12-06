@@ -12,21 +12,21 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laserlink/data/app_store.dart';
-import 'package:laserlink/main.dart';
-import 'package:laserlink/print/page_encoder.dart';
-import 'package:laserlink/print/print_job.dart';
-import 'package:laserlink/print/print_settings.dart';
-import 'package:laserlink/print/print_source.dart';
-import 'package:laserlink/printer/printer_controller.dart';
-import 'package:laserlink/ui/connect_screen.dart';
-import 'package:laserlink/ui/help_screen.dart';
-import 'package:laserlink/ui/note_screen.dart';
-import 'package:laserlink/ui/preview_screen.dart';
-import 'package:laserlink/ui/printer_screen.dart';
-import 'package:laserlink/ui/printing_screen.dart';
-import 'package:laserlink/ui/scan_screen.dart';
-import 'package:laserlink/printer/usb_printer.dart';
+import 'package:printlink/data/app_store.dart';
+import 'package:printlink/main.dart';
+import 'package:printlink/print/page_encoder.dart';
+import 'package:printlink/print/print_job.dart';
+import 'package:printlink/print/print_settings.dart';
+import 'package:printlink/print/print_source.dart';
+import 'package:printlink/printer/printer_controller.dart';
+import 'package:printlink/ui/connect_screen.dart';
+import 'package:printlink/ui/help_screen.dart';
+import 'package:printlink/ui/note_screen.dart';
+import 'package:printlink/ui/preview_screen.dart';
+import 'package:printlink/ui/printer_screen.dart';
+import 'package:printlink/ui/printing_screen.dart';
+import 'package:printlink/ui/scan_screen.dart';
+import 'package:printlink/printer/usb_printer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -93,7 +93,7 @@ void main() {
     t.view.physicalSize = Size(360 * 3, height * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(RepaintBoundary(key: boundary, child: LaserLinkApp(printer: p, store: s, googleFonts: false)));
+    await t.pumpWidget(RepaintBoundary(key: boundary, child: PrintLinkApp(printer: p, store: s, googleFonts: false)));
     await t.pump(const Duration(milliseconds: 100));
   }
 

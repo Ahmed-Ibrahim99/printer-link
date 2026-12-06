@@ -1,10 +1,10 @@
-# LaserLink
+# PrintLink
 
 Print photos, PDFs and notes from an Android phone to a USB printer over a USB OTG
 cable — no Wi‑Fi, no PC, no drivers. Scan with Canon PIXMA multifunction printers.
 Light and dark mode.
 
-Design: Figma file "LaserLink – USB Print for HP LaserJet P1102"
+Design: Figma file "PrintLink – USB Print for HP LaserJet P1102"
 (https://www.figma.com/design/R8qCVcw4UfHsS2RLmXj0uo), including dark variants.
 
 ## Supported printers
@@ -27,13 +27,13 @@ HBP, Samsung SPL/QPDL, Epson ESC/P‑R inkjets without IPP) are not supported.
 
 Canon PIXMA generation‑2 scanners (MP140 and siblings) are driven directly over USB with
 the PIXMA protocol (as documented by SANE's pixma backend): colour or grey, 150/300/600
-dpi, A4 or Letter. Scans can be printed, saved to Downloads/LaserLink or shared.
+dpi, A4 or Letter. Scans can be printed, saved to Downloads/PrintLink or shared.
 
 ## How it works
 
 The P1102 is a *host-based* printer: it does not understand PDF or PCL. The computer (here:
 the phone) must send a finished 600 dpi bitmap in HP's **ZjStream** language, compressed with
-**JBIG** (ITU‑T T.82). LaserLink does this entirely on the phone:
+**JBIG** (ITU‑T T.82). PrintLink does this entirely on the phone:
 
 ```
 PDF / photo / note ──► PageComposer (dart:ui, 300 dpi) ──► grey ──► halftone (600 dpi, 1 bit)
@@ -57,10 +57,10 @@ PDF / photo / note ──► PageComposer (dart:ui, 300 dpi) ──► grey ─�
 
 1. Install `build/app/outputs/flutter-apk/app-release.apk` on the phone.
 2. Turn the printer on, connect it with the printer USB cable + an OTG adapter.
-3. Android asks to open LaserLink / allow USB access — tap OK.
+3. Android asks to open PrintLink / allow USB access — tap OK.
 4. Pick Photos, Documents (PDF), Quick note or Scan & print, check the preview, tap **Print**.
 
-You can also *Share → LaserLink* from any app (PDFs and pictures).
+You can also *Share → PrintLink* from any app (PDFs and pictures).
 
 If the phone sees a CD‑ROM instead of a printer (HP Smart Install), use **Switch to printer
 mode** on the Connect screen, or disable Smart Install once from a Windows PC with HP's
@@ -71,13 +71,13 @@ SIUtility.
 ```powershell
 flutter test                     # protocol, rendering, controller and widget tests
 flutter build apk --release
-flutter run --dart-define=LASERLINK_FAKE_PRINTER=true   # emulator, simulated P1102
+flutter run --dart-define=PRINTLINK_FAKE_PRINTER=true   # emulator, simulated P1102
 dart run tool/zjs_to_png.dart job.zjs out/              # decode a job back to PNG pages
 dart run tool/gen_samples.dart build/samples            # sample PBM + ZJS for comparison with foo2zjs
 ```
 
 With the fake printer, every job is written to the app's documents folder
-(`/data/data/com.laserlink.laserlink/app_flutter/fake_printer/job_N.zjs`).
+(`/data/data/com.printlink.app/app_flutter/fake_printer/job_N.zjs`).
 
 Comparing with the reference Linux driver (on a Linux box with `printer-driver-foo2zjs`):
 
@@ -90,4 +90,4 @@ cmp <(sed 's/JobAttr4=[0-9]*/JobAttr4=X/' ref.zjs) <(sed 's/JobAttr4=[0-9]*/JobA
 ## Protocol references
 
 The ZjStream and JBIG details follow the open-source foo2zjs driver (`zjs.h`, `foo2zjs.c`
-model 2) and JBIG‑KIT; LaserLink contains an independent Dart implementation.
+model 2) and JBIG‑KIT; PrintLink contains an independent Dart implementation.

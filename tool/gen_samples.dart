@@ -1,11 +1,11 @@
-// Generates sample pages as PBM plus the ZjStream job LaserLink produces for
+// Generates sample pages as PBM plus the ZjStream job PrintLink produces for
 // them, so the output can be compared byte for byte with foo2zjs.
 //
 //   dart run tool/gen_samples.dart <outdir>
 import 'dart:io';
 
-import 'package:laserlink/printer/test_pattern.dart';
-import 'package:laserlink/printer/zjs_writer.dart';
+import 'package:printlink/printer/test_pattern.dart';
+import 'package:printlink/printer/zjs_writer.dart';
 
 void main(List<String> args) {
   final dir = Directory(args.isEmpty ? 'build/samples' : args.first)..createSync(recursive: true);

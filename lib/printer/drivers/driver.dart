@@ -30,7 +30,7 @@ class JobConfig {
     this.halftone = HalftoneMode.document,
     this.darkness = 0,
     this.autoLevels = false,
-    this.jobName = 'LaserLink',
+    this.jobName = 'PrintLink',
     this.timestamp,
     this.pjl = true,
     this.ippFormat = 'image/pwg-raster',

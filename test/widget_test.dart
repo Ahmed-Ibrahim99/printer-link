@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laserlink/data/app_store.dart';
-import 'package:laserlink/main.dart';
-import 'package:laserlink/print/print_source.dart';
-import 'package:laserlink/printer/printer_controller.dart';
-import 'package:laserlink/ui/note_screen.dart';
-import 'package:laserlink/ui/preview_screen.dart';
+import 'package:printlink/data/app_store.dart';
+import 'package:printlink/main.dart';
+import 'package:printlink/print/print_source.dart';
+import 'package:printlink/printer/printer_controller.dart';
+import 'package:printlink/ui/note_screen.dart';
+import 'package:printlink/ui/preview_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,7 +22,7 @@ Future<void> pumpApp(WidgetTester tester, PrinterController printer, AppStore st
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(LaserLinkApp(printer: printer, store: store, googleFonts: false));
+  await tester.pumpWidget(PrintLinkApp(printer: printer, store: store, googleFonts: false));
   await tester.pump(const Duration(milliseconds: 100));
 }
 
@@ -39,7 +39,7 @@ void main() {
     final (printer, store) = await tester.runAsync(() => setup(api)) as (PrinterController, AppStore);
     await pumpApp(tester, printer, store);
 
-    expect(find.text('LaserLink'), findsOneWidget);
+    expect(find.text('PrintLink'), findsOneWidget);
     expect(find.text('HP LaserJet P1102'), findsOneWidget);
     expect(find.text('Ready'), findsOneWidget);
     expect(find.text('USB · HP ZjStream'), findsOneWidget);
@@ -101,7 +101,7 @@ void main() {
   testWidgets('preview without printer asks to connect', (tester) async {
     final api = MemoryPrinterApi();
     final (printer, store) = await tester.runAsync(() => setup(api)) as (PrinterController, AppStore);
-    await tester.pumpWidget(LaserLinkApp(printer: printer, store: store, googleFonts: false));
+    await tester.pumpWidget(PrintLinkApp(printer: printer, store: store, googleFonts: false));
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.push(MaterialPageRoute(builder: (_) => PreviewScreen(source: TestPageSource(printerName: 'x'))));
     await settle(tester);

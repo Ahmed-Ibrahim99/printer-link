@@ -1,5 +1,5 @@
-name: laserlink
-description: "USB printing for HP LaserJet P1102"
+name: printlink
+description: "PrintLink: print and scan from Android over USB OTG with HP, Canon and other USB printers."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
