@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Any USB printer-class device -->
+    <usb-device class="7" />
+    <!-- Any Hewlett-Packard device (0x03F0), also covers HP Smart Install mode -->
+    <usb-device vendor-id="1008" />
+</resources>
