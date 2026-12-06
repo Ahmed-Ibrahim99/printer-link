@@ -96,7 +96,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
               ConnState.smartInstall =>
                 'The printer is in HP Smart Install mode and shows up as a CD-ROM. LaserLink can switch it to printer mode.',
               ConnState.error => p.error ?? 'Something went wrong. Unplug the cable, plug it back in and try again.',
-              _ => 'Connect the HP LaserJet P1102 to your phone with a USB cable and an OTG adapter. No Wi-Fi or drivers needed.',
+              _ => 'Connect your printer to the phone with its USB cable and an OTG adapter. LaserLink works with HP, Canon, Brother and most other USB printers. No Wi-Fi or drivers needed.',
             };
             return Column(children: [
               const TopBar(title: 'Connect printer'),
@@ -115,7 +115,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     AppCard(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       child: Column(children: const [
-                        _Step(1, 'Turn the printer on', 'Wait until the green light stops blinking'),
+                        _Step(1, 'Turn the printer on', 'Wait until it is ready (lights stop blinking)'),
                         _Step(2, 'Connect the USB cable', 'Use a USB-C / Micro-USB OTG adapter'),
                         _Step(3, 'Allow USB access', 'Tap “OK” when Android asks'),
                       ]),

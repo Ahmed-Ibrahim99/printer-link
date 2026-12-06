@@ -256,16 +256,25 @@ class PrinterCard extends StatelessWidget {
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(connected ? printer.displayName : 'HP LaserJet P1102',
-                      style: AppText.headline.copyWith(color: Colors.white), overflow: TextOverflow.ellipsis),
+                  Text(
+                      connected
+                          ? printer.displayName
+                          : printer.state == ConnState.needsPermission && printer.device != null
+                              ? printer.device!.label
+                              : (store.lastPrinterName ?? 'No printer connected'),
+                      style: AppText.headline.copyWith(color: Colors.white),
+                      overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 3),
                   Text(
                     connected
                         ? 'USB · ${printer.driver.name}'
                         : printer.state == ConnState.needsPermission
                             ? 'Printer found — allow USB access'
-                            : 'Plug in with a USB OTG cable',
+                            : store.lastPrinterName != null
+                                ? 'Last used · not connected'
+                                : 'Plug in any USB printer',
                     style: AppText.caption.copyWith(color: white70),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ]),
               ),
@@ -279,7 +288,9 @@ class PrinterCard extends StatelessWidget {
               const SizedBox(width: 8),
               _Stat(label: 'Today', value: '${store.printedToday} ${store.printedToday == 1 ? 'page' : 'pages'}'),
               const SizedBox(width: 8),
-              _Stat(label: 'Toner saver', value: store.tonerSave ? 'On' : 'Off'),
+              _Stat(
+                  label: 'Print in',
+                  value: (connected ? printer.supportsColor && store.color : store.color) ? 'Colour' : 'B&W'),
             ]),
           ]),
         ),

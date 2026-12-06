@@ -58,6 +58,20 @@ class AppStore extends ChangeNotifier {
   /// Print in colour when the printer can (Canon inkjets, IPP printers).
   bool color = true;
 
+  /// Name and driver of the last printer that connected (shown on Home when
+  /// nothing is plugged in).
+  String? lastPrinterName;
+  String? lastDriverName;
+
+  Future<void> rememberPrinter(String name, String driverName) async {
+    if (name == lastPrinterName && driverName == lastDriverName) return;
+    lastPrinterName = name;
+    lastDriverName = driverName;
+    await _prefs.setString('lastPrinterName', name);
+    await _prefs.setString('lastDriverName', driverName);
+    notifyListeners();
+  }
+
   String? driverOverride(String vidPid) => driverOverrides[vidPid];
 
   Future<void> setDriverOverride(String vidPid, String? driverId) async {
@@ -90,6 +104,8 @@ class AppStore extends ChangeNotifier {
     appearance = AppearanceMode.values
         .firstWhere((m) => m.name == _prefs.getString('appearance'), orElse: () => AppearanceMode.system);
     color = _prefs.getBool('color') ?? true;
+    lastPrinterName = _prefs.getString('lastPrinterName');
+    lastDriverName = _prefs.getString('lastDriverName');
     try {
       final raw = _prefs.getString('driverOverrides');
       if (raw != null) driverOverrides = Map<String, String>.from(jsonDecode(raw) as Map);

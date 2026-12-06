@@ -34,7 +34,7 @@ class PrinterScreen extends StatelessWidget {
               ConnState.busy => (ChipTone.busy, 'Printing'),
               ConnState.error || ConnState.smartInstall => (ChipTone.error, p.statusText),
               _ => (ChipTone.offline, p.statusText),
-            };
+            };
             return Column(children: [
               const TopBar(title: 'Printer'),
               Expanded(
@@ -151,24 +151,28 @@ class PrinterScreen extends StatelessWidget {
                         SettingRow(
                           icon: Icons.eco_outlined,
                           title: 'Toner saver by default',
+                          subtitle: 'Laser printers only',
                           trailing: Switch(value: store.tonerSave, onChanged: (v) => store.setDefaults(tonerSave: v)),
                         ),
                         SettingRow(
                           icon: Icons.help_outline_rounded,
                           title: 'Help & troubleshooting',
-                          subtitle: 'Smart Install, OTG tips',
+                          subtitle: 'Supported printers, connection tips',
                           divider: false,
                           trailing: Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
                         ),
                       ]),
                     ),
-                    const SizedBox(height: 12),
-                    _Tip(
-                      color: AppColors.warningBg,
-                      iconColor: AppColors.warning,
-                      text: 'Printer shows up as a CD-ROM? Turn off HP Smart Install once from a PC, or open Connect and tap “Switch to printer mode”.',
-                    ),
+                    if (dev?.isHp ?? false) ...[
+                      const SizedBox(height: 12),
+                      _Tip(
+                        color: AppColors.warningBg,
+                        iconColor: AppColors.warning,
+                        text: 'HP printer shows up as a CD-ROM? Turn off HP Smart Install once from a PC, '
+                            'or open Connect and tap “Switch to printer mode”.',
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     Theme(
                       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),

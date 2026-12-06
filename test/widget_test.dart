@@ -56,7 +56,8 @@ void main() {
     await pumpApp(tester, printer, store);
 
     expect(find.text('Not connected'), findsOneWidget);
-    await tester.tap(find.text('Plug in with a USB OTG cable'));
+    expect(find.text('No printer connected'), findsOneWidget);
+    await tester.tap(find.text('Plug in any USB printer'));
     await settle(tester);
     expect(find.text('Plug in your printer'), findsOneWidget);
     expect(find.text('Search for printer'), findsOneWidget);

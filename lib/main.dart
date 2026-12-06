@@ -22,6 +22,10 @@ Future<void> main() async {
   final store = await AppStore.open();
   final UsbPrinterApi api = kFakePrinter ? FakeUsbPrinterApi() : ChannelUsbPrinterApi();
   final printer = PrinterController(api, driverOverride: store.driverOverride);
+  // Remember the last connected printer for the Home screen.
+  printer.addListener(() {
+    if (printer.isReady) store.rememberPrinter(printer.displayName, printer.driver.name);
+  });
   runApp(LaserLinkApp(printer: printer, store: store));
   printer.start();
 }

@@ -14,23 +14,43 @@ class HelpScreen extends StatelessWidget {
           '(USB-C or Micro-USB, depending on the phone). Your phone must support USB OTG; most Android phones do.'
     ),
     (
+      Icons.devices_other_rounded,
+      'Which printers work?',
+      'LaserLink picks the right language automatically: HP host-based LaserJets (P1102, P1566, P1606…), '
+          'Canon PIXMA inkjets of the MP140 / MP150 family, PCL lasers (HP, Brother, Samsung, Kyocera…), '
+          'PostScript printers and modern driverless printers (IPP over USB). Printers that only speak a secret '
+          'language of their own (for example Canon LBP lasers) are not supported.'
+    ),
+    (
       Icons.usb_off_rounded,
       'The app says “Not connected”',
-      'Turn the printer on and wait until the green Ready light is steady. Unplug and re-plug the OTG adapter. '
+      'Turn the printer on and wait until it is ready. Unplug and re-plug the OTG adapter. '
           'Some phones turn OTG off after a few minutes: check Settings › Connected devices › OTG.'
     ),
     (
+      Icons.translate_rounded,
+      'Nothing prints, or pages full of strange characters',
+      'The printer may need another language. Open Settings › Printer language and try another choice, '
+          'for example PCL, then print the test page again.'
+    ),
+    (
+      Icons.document_scanner_outlined,
+      'Scanning',
+      'Scanning works with Canon PIXMA multifunction printers (MP140 family). Put the page face down in the '
+          'top-left corner of the glass and tap Scan on the Home screen.'
+    ),
+    (
       Icons.album_outlined,
-      'The printer shows up as a CD-ROM (HP Smart Install)',
-      'The P1102 can pretend to be a CD with Windows drivers. On the Connect screen tap “Switch to printer mode”. '
+      'An HP printer shows up as a CD-ROM (Smart Install)',
+      'Some HP LaserJets pretend to be a CD with Windows drivers. On the Connect screen tap “Switch to printer mode”. '
           'If that does not help, disable Smart Install once: connect the printer to a Windows PC, run '
           'the HP Smart Install Utility (SIUtility) and choose “Disable Smart Install”.'
     ),
     (
       Icons.hourglass_bottom_rounded,
       'Printing stops or nothing comes out',
-      'Make sure paper is loaded and the toner door is closed. If the orange Attention light is on, open and close '
-          'the door, then try again. The first page after power-on can take up to 15 seconds while the fuser warms up.'
+      'Make sure paper is loaded, the covers are closed and there is ink or toner. If an error light blinks, '
+          'fix it on the printer and try again. The first page after power-on can take a while to warm up.'
     ),
     (
       Icons.battery_charging_full_rounded,
@@ -41,13 +61,7 @@ class HelpScreen extends StatelessWidget {
       Icons.contrast_rounded,
       'Prints are too light or too dark',
       'Use Darkness in the print preview or set a default Print density on the Printer screen. Choose “Photo” for '
-          'pictures and “Text” for documents. Toner saver makes everything lighter.'
-    ),
-    (
-      Icons.devices_other_rounded,
-      'Which printers work?',
-      'LaserLink speaks HP’s ZjStream language used by the LaserJet Pro P1102, P1102w, P1106, P1108, P1566 and P1606dn. '
-          'Other host-based printers need different drivers.'
+          'pictures and “Text” for documents. Toner saver (laser printers) makes everything lighter.'
     ),
   ];
 
