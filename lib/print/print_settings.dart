@@ -61,20 +61,19 @@ class PrintSettings {
     bool clearPages = false,
     bool? color,
     bool? duplex,
-  }) =>
-      PrintSettings(
-        paper: paper ?? this.paper,
-        copies: copies ?? this.copies,
-        fit: fit ?? this.fit,
-        orientation: orientation ?? this.orientation,
-        tonerSave: tonerSave ?? this.tonerSave,
-        density: density ?? this.density,
-        halftone: halftone ?? this.halftone,
-        autoLevels: autoLevels ?? this.autoLevels,
-        pages: clearPages ? null : (pages ?? this.pages),
-        color: color ?? this.color,
-        duplex: duplex ?? this.duplex,
-      );
+  }) => PrintSettings(
+    paper: paper ?? this.paper,
+    copies: copies ?? this.copies,
+    fit: fit ?? this.fit,
+    orientation: orientation ?? this.orientation,
+    tonerSave: tonerSave ?? this.tonerSave,
+    density: density ?? this.density,
+    halftone: halftone ?? this.halftone,
+    autoLevels: autoLevels ?? this.autoLevels,
+    pages: clearPages ? null : (pages ?? this.pages),
+    color: color ?? this.color,
+    duplex: duplex ?? this.duplex,
+  );
 
   List<int> selectedPages(int pageCount) {
     final p = pages;
@@ -82,8 +81,7 @@ class PrintSettings {
     return p.where((i) => i >= 0 && i < pageCount).toList();
   }
 
-  ZjsJobOptions toJobOptions() =>
-      ZjsJobOptions(paper: paper, tonerSave: tonerSave, density: density);
+  ZjsJobOptions toJobOptions() => ZjsJobOptions(paper: paper, tonerSave: tonerSave, density: density);
 }
 
 /// Parses "1-3, 5, 8-9" (1 based) into zero based indices. Returns null for

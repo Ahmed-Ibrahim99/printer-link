@@ -20,19 +20,19 @@ class UsbDeviceInfo {
   });
 
   factory UsbDeviceInfo.fromMap(Map<dynamic, dynamic> m) => UsbDeviceInfo(
-        name: m['name'] as String,
-        vendorId: (m['vendorId'] as num?)?.toInt() ?? 0,
-        productId: (m['productId'] as num?)?.toInt() ?? 0,
-        manufacturer: m['manufacturer'] as String?,
-        product: m['product'] as String?,
-        serial: m['serial'] as String?,
-        hasPermission: m['hasPermission'] == true,
-        isPrinter: m['isPrinter'] == true,
-        hasMassStorage: m['hasMassStorage'] == true,
-        hasIppUsb: m['hasIppUsb'] == true,
-        hasScanner: m['hasScanner'] == true,
-        hasRawPrinter: m['hasRawPrinter'] != false,
-      );
+    name: m['name'] as String,
+    vendorId: (m['vendorId'] as num?)?.toInt() ?? 0,
+    productId: (m['productId'] as num?)?.toInt() ?? 0,
+    manufacturer: m['manufacturer'] as String?,
+    product: m['product'] as String?,
+    serial: m['serial'] as String?,
+    hasPermission: m['hasPermission'] == true,
+    isPrinter: m['isPrinter'] == true,
+    hasMassStorage: m['hasMassStorage'] == true,
+    hasIppUsb: m['hasIppUsb'] == true,
+    hasScanner: m['hasScanner'] == true,
+    hasRawPrinter: m['hasRawPrinter'] != false,
+  );
 
   final String name;
   final int vendorId;
@@ -130,18 +130,18 @@ class ChannelUsbPrinterApi implements UsbPrinterApi {
 
   @override
   Stream<UsbEvent> get events => _stream ??= _events.receiveBroadcastStream().map((e) {
-        final m = e as Map<dynamic, dynamic>;
-        switch (m['type']) {
-          case 'attached':
-            return UsbAttached(UsbDeviceInfo.fromMap(m['device'] as Map));
-          case 'detached':
-            return UsbDetached(m['name'] as String);
-          case 'permission':
-            return UsbPermission(m['name'] as String, m['granted'] == true);
-          default:
-            return UsbStatusText((m['text'] ?? '') as String);
-        }
-      }).asBroadcastStream();
+    final m = e as Map<dynamic, dynamic>;
+    switch (m['type']) {
+      case 'attached':
+        return UsbAttached(UsbDeviceInfo.fromMap(m['device'] as Map));
+      case 'detached':
+        return UsbDetached(m['name'] as String);
+      case 'permission':
+        return UsbPermission(m['name'] as String, m['granted'] == true);
+      default:
+        return UsbStatusText((m['text'] ?? '') as String);
+    }
+  }).asBroadcastStream();
 
   @override
   Future<List<UsbDeviceInfo>> listDevices() async {
@@ -187,8 +187,11 @@ class ChannelUsbPrinterApi implements UsbPrinterApi {
 
   @override
   Future<Uint8List> scannerRead(int max, {int timeoutMs = 1000, bool interrupt = false}) async =>
-      await _method.invokeMethod<Uint8List>(
-          'scannerRead', {'max': max, 'timeoutMs': timeoutMs, 'interrupt': interrupt}) ??
+      await _method.invokeMethod<Uint8List>('scannerRead', {
+        'max': max,
+        'timeoutMs': timeoutMs,
+        'interrupt': interrupt,
+      }) ??
       Uint8List(0);
 
   @override

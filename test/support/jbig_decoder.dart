@@ -71,7 +71,8 @@ MonoBitmap decodeBie(Uint8List bie) {
       for (var x = 0; x < width; x++) {
         int cx;
         if (lrlTwo) {
-          cx = (px(x - 3, y - 1) << 9) |
+          cx =
+              (px(x - 3, y - 1) << 9) |
               (px(x - 2, y - 1) << 8) |
               (px(x - 1, y - 1) << 7) |
               (px(x, y - 1) << 6) |
@@ -82,7 +83,8 @@ MonoBitmap decodeBie(Uint8List bie) {
               (px(x - 2, y) << 1) |
               px(x - 1, y);
         } else {
-          cx = (px(x - 1, y - 2) << 9) |
+          cx =
+              (px(x - 1, y - 2) << 9) |
               (px(x, y - 2) << 8) |
               (px(x + 1, y - 2) << 7) |
               (px(x - 2, y - 1) << 6) |

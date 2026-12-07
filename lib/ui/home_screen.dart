@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../data/app_store.dart';
@@ -76,95 +76,109 @@ class _HomeScreenState extends State<HomeScreen> {
     final scope = AppScope.of(context);
     return Scaffold(
       body: SafeArea(
-        child: Stack(children: [
-          RefreshIndicator(
-            onRefresh: () => scope.printer.refresh(),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              children: [
-                Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('$_greeting 👋', style: AppText.label.copyWith(color: AppColors.ink2)),
-                      Text('PrintLink', style: AppText.display),
-                    ]),
+        child: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: scope.printer.refresh,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('$_greeting 👋', style: AppText.label.copyWith(color: AppColors.ink2)),
+                            Text('PrintLink', style: AppText.display),
+                          ],
+                        ),
+                      ),
+                      _HeaderButton(
+                        label: AppColors.isDark ? 'Switch to light mode' : 'Switch to dark mode',
+                        icon: AppColors.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                        onTap: () =>
+                            scope.store.setAppearance(AppColors.isDark ? AppearanceMode.light : AppearanceMode.dark),
+                      ),
+                      const SizedBox(width: 10),
+                      _HeaderButton(
+                        label: 'Settings',
+                        icon: Icons.tune_rounded,
+                        onTap: () =>
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrinterScreen())),
+                      ),
+                    ],
                   ),
-                  _HeaderButton(
-                    label: AppColors.isDark ? 'Switch to light mode' : 'Switch to dark mode',
-                    icon: AppColors.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    onTap: () => scope.store
-                        .setAppearance(AppColors.isDark ? AppearanceMode.light : AppearanceMode.dark),
+                  const SizedBox(height: 20),
+                  ListenableBuilder(
+                    listenable: Listenable.merge([scope.printer, scope.store]),
+                    builder: (context, _) => PrinterCard(printer: scope.printer, store: scope.store),
                   ),
-                  const SizedBox(width: 10),
-                  _HeaderButton(
-                    label: 'Settings',
-                    icon: Icons.tune_rounded,
-                    onTap: () =>
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrinterScreen())),
-                  ),
-                ]),
-                const SizedBox(height: 20),
-                ListenableBuilder(
-                  listenable: Listenable.merge([scope.printer, scope.store]),
-                  builder: (context, _) => PrinterCard(printer: scope.printer, store: scope.store),
-                ),
-                const SizedBox(height: 24),
-                Text('What would you like to print?', style: AppText.headline),
-                const SizedBox(height: 12),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.12,
-                  children: [
-                    ActionTile(
+                  const SizedBox(height: 24),
+                  Text('What would you like to print?', style: AppText.headline),
+                  const SizedBox(height: 12),
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 1.12,
+                    children: [
+                      ActionTile(
                         icon: Icons.photo_outlined,
                         title: 'Photos',
                         subtitle: 'JPG · PNG · WebP',
-                        onTap: () => _open(_pickPhotos)),
-                    ActionTile(
+                        onTap: () => _open(_pickPhotos),
+                      ),
+                      ActionTile(
                         icon: Icons.description_outlined,
                         title: 'Documents',
                         subtitle: 'PDF files',
-                        onTap: () => _open(_pickPdf)),
-                    ActionTile(
+                        onTap: () => _open(_pickPdf),
+                      ),
+                      ActionTile(
                         icon: Icons.edit_outlined,
                         title: 'Quick note',
                         subtitle: 'Type & print text',
-                        onTap: () =>
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoteScreen()))),
-                    ListenableBuilder(
-                      listenable: scope.printer,
-                      builder: (context, _) => scope.printer.canScan
-                          ? ActionTile(
-                              icon: Icons.document_scanner_outlined,
-                              title: 'Scan',
-                              subtitle: 'Printer’s scanner',
-                              onTap: () => Navigator.of(context)
-                                  .push(MaterialPageRoute(builder: (_) => const ScanScreen())))
-                          : ActionTile(
-                              icon: Icons.photo_camera_outlined,
-                              title: 'Scan & print',
-                              subtitle: 'Use your camera',
-                              onTap: () => _open(_scan)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                ListenableBuilder(listenable: scope.store, builder: (context, _) => _Recent(store: scope.store)),
-              ],
-            ),
-          ),
-          if (_opening)
-            Positioned.fill(
-              child: ColoredBox(
-                color: AppColors.bg.withValues(alpha: 0.4),
-                child: Center(child: CircularProgressIndicator()),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NoteScreen())),
+                      ),
+                      ListenableBuilder(
+                        listenable: scope.printer,
+                        builder: (context, _) => scope.printer.canScan
+                            ? ActionTile(
+                                icon: Icons.document_scanner_outlined,
+                                title: 'Scan',
+                                subtitle: 'Printer’s scanner',
+                                onTap: () =>
+                                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanScreen())),
+                              )
+                            : ActionTile(
+                                icon: Icons.photo_camera_outlined,
+                                title: 'Scan & print',
+                                subtitle: 'Use your camera',
+                                onTap: () => _open(_scan),
+                              ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  ListenableBuilder(
+                    listenable: scope.store,
+                    builder: (context, _) => _Recent(store: scope.store),
+                  ),
+                ],
               ),
             ),
-        ]),
+            if (_opening)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: AppColors.bg.withValues(alpha: 0.4),
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -178,27 +192,29 @@ class _HeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: label,
-        child: Material(
-          color: AppColors.surface,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border)),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTap,
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                transitionBuilder: (c, a) => RotationTransition(turns: Tween(begin: 0.75, end: 1.0).animate(a), child: c),
-                child: Icon(icon, key: ValueKey(icon), color: AppColors.ink),
-              ),
-            ),
+    button: true,
+    label: label,
+    child: Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            transitionBuilder: (c, a) => RotationTransition(turns: Tween(begin: 0.75, end: 1.0).animate(a), child: c),
+            child: Icon(icon, key: ValueKey(icon), color: AppColors.ink),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Gradient hero card showing the printer state (Figma "Printer Card").
@@ -211,16 +227,7 @@ class PrinterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final connected = printer.isConnected;
-    final (tone, chip) = switch (printer.state) {
-      ConnState.ready when printer.hasAttention => (ChipTone.error, printer.statusText),
-      ConnState.ready => (ChipTone.ready, 'Ready'),
-      ConnState.busy => (ChipTone.busy, 'Printing'),
-      ConnState.searching || ConnState.connecting => (ChipTone.busy, printer.statusText),
-      ConnState.error => (ChipTone.error, printer.statusText),
-      ConnState.smartInstall => (ChipTone.error, 'Needs setup'),
-      ConnState.needsPermission => (ChipTone.offline, 'Tap to allow USB'),
-      ConnState.noDevice => (ChipTone.offline, 'Not connected'),
-    };
+    final (tone, chip) = printerChip(printer);
     final white70 = Colors.white.withValues(alpha: 0.75);
     return Semantics(
       button: true,
@@ -244,67 +251,86 @@ class PrinterCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.30), blurRadius: 30, offset: const Offset(0, 14), spreadRadius: -10)
+                color: AppColors.primary.withValues(alpha: 0.30),
+                blurRadius: 30,
+                offset: const Offset(0, 14),
+                spreadRadius: -10,
+              ),
             ],
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
-                child: Icon(
-                    printer.isNetwork
-                        ? Icons.wifi_rounded
-                        : connected
-                            ? Icons.print_rounded
-                            : Icons.usb_rounded,
-                    color: Colors.white,
-                    size: 26),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                      connected || (printer.isNetwork && printer.network != null)
-                          ? printer.displayName
-                          : printer.state == ConnState.needsPermission && printer.device != null
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      printer.isNetwork
+                          ? Icons.wifi_rounded
+                          : connected
+                          ? Icons.print_rounded
+                          : Icons.usb_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          connected || (printer.isNetwork && printer.network != null)
+                              ? printer.displayName
+                              : printer.state == ConnState.needsPermission && printer.device != null
                               ? printer.device!.label
                               : (store.lastPrinterName ?? 'No printer connected'),
-                      style: AppText.headline.copyWith(color: Colors.white),
-                      overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 3),
-                  Text(
-                    connected
-                        ? '${printer.isNetwork ? (printer.network?.direct == true ? 'Wi‑Fi Direct' : 'Wi‑Fi') : 'USB'} · ${printer.driver.name}'
-                        : printer.isNetwork && printer.network != null
-                            ? 'Wi‑Fi · ${printer.network!.host}'
-                            : printer.state == ConnState.needsPermission
-                                ? 'Printer found — allow USB access'
-                                : store.lastPrinterName != null
-                                    ? 'Last used · not connected'
-                                    : 'Plug in a USB printer or add a Wi‑Fi printer',
-                    style: AppText.caption.copyWith(color: white70),
-                    overflow: TextOverflow.ellipsis,
+                          style: AppText.headline.copyWith(color: Colors.white),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          connected
+                              ? '${printer.linkName} · ${printer.driver.name}'
+                              : printer.isNetwork && printer.network != null
+                              ? 'Wi‑Fi · ${printer.network!.host}'
+                              : printer.state == ConnState.needsPermission
+                              ? 'Printer found — allow USB access'
+                              : store.lastPrinterName != null
+                              ? 'Last used · not connected'
+                              : 'Plug in a USB printer or add a Wi‑Fi printer',
+                          style: AppText.caption.copyWith(color: white70),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
-                ]),
+                  Icon(Icons.chevron_right_rounded, color: white70),
+                ],
               ),
-              Icon(Icons.chevron_right_rounded, color: white70),
-            ]),
-            const SizedBox(height: 18),
-            StatusChip(tone: tone, label: chip),
-            const SizedBox(height: 18),
-            Row(children: [
-              _Stat(label: 'Paper', value: store.paper.label),
-              const SizedBox(width: 8),
-              _Stat(label: 'Today', value: '${store.printedToday} ${store.printedToday == 1 ? 'page' : 'pages'}'),
-              const SizedBox(width: 8),
-              _Stat(
-                  label: 'Print in',
-                  value: (connected ? printer.supportsColor && store.color : store.color) ? 'Colour' : 'B&W'),
-            ]),
-          ]),
+              const SizedBox(height: 18),
+              StatusChip(tone: tone, label: chip),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  _Stat(label: 'Paper', value: store.paper.label),
+                  const SizedBox(width: 8),
+                  _Stat(label: 'Today', value: '${store.printedToday} ${store.printedToday == 1 ? 'page' : 'pages'}'),
+                  const SizedBox(width: 8),
+                  _Stat(
+                    label: 'Print in',
+                    value: (connected ? printer.supportsColor && store.color : store.color) ? 'Colour' : 'B&W',
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -318,18 +344,28 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label,
-                style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: 0.75)),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-            Text(value, style: AppText.label.copyWith(color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
-        ),
-      );
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppText.caption.copyWith(color: Colors.white.withValues(alpha: 0.75)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Text(
+            value,
+            style: AppText.label.copyWith(color: Colors.white),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Recent extends StatelessWidget {
@@ -337,12 +373,12 @@ class _Recent extends StatelessWidget {
   final AppStore store;
 
   static IconData iconFor(SourceKind k) => switch (k) {
-        SourceKind.photo => Icons.photo_outlined,
-        SourceKind.pdf => Icons.description_outlined,
-        SourceKind.note => Icons.edit_outlined,
-        SourceKind.scan => Icons.document_scanner_outlined,
-        SourceKind.test => Icons.print_outlined,
-      };
+    SourceKind.photo => Icons.photo_outlined,
+    SourceKind.pdf => Icons.description_outlined,
+    SourceKind.note => Icons.edit_outlined,
+    SourceKind.scan => Icons.document_scanner_outlined,
+    SourceKind.test => Icons.print_outlined,
+  };
 
   static String ago(DateTime t) {
     final d = DateTime.now().difference(t);
@@ -356,56 +392,91 @@ class _Recent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = store.recent.take(5).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text('Recent jobs', style: AppText.headline)),
-        if (items.isNotEmpty)
-          TextButton(
-            onPressed: () => store.clearRecent(),
-            child: Text('Clear', style: AppText.label.copyWith(color: AppColors.primary)),
-          ),
-      ]),
-      const SizedBox(height: 8),
-      AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: items.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                child: Row(children: [
-                  IconBox(Icons.history_rounded, size: 40, radius: 12, bg: AppColors.bg, fg: AppColors.ink3),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text('Your printed documents will show up here.',
-                        style: AppText.body.copyWith(color: AppColors.ink2)),
-                  ),
-                ]),
-              )
-            : Column(children: [
-                for (var i = 0; i < items.length; i++)
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                        border: i < items.length - 1 ? Border(bottom: BorderSide(color: AppColors.border)) : null),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Row(children: [
-                        IconBox(iconFor(items[i].kind), size: 40, radius: 12),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(items[i].title, style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text(
-                                '${items[i].pages} ${items[i].pages == 1 ? 'page' : 'pages'} · ${ago(items[i].time)}',
-                                style: AppText.caption.copyWith(color: AppColors.ink2)),
-                          ]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Recent jobs', style: AppText.headline)),
+            if (items.isNotEmpty)
+              TextButton(
+                onPressed: store.clearRecent,
+                child: Text('Clear', style: AppText.label.copyWith(color: AppColors.primary)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: items.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Row(
+                    children: [
+                      IconBox(Icons.history_rounded, size: 40, radius: 12, bg: AppColors.bg, fg: AppColors.ink3),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Your printed documents will show up here.',
+                          style: AppText.body.copyWith(color: AppColors.ink2),
                         ),
-                        items[i].ok
-                            ? IconBox(Icons.check_rounded, size: 28, radius: 999, bg: AppColors.successBg, fg: AppColors.success)
-                            : IconBox(Icons.close_rounded, size: 28, radius: 999, bg: AppColors.dangerBg, fg: AppColors.danger),
-                      ]),
-                    ),
+                      ),
+                    ],
                   ),
-              ]),
-      ),
-    ]);
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: i < items.length - 1 ? Border(bottom: BorderSide(color: AppColors.border)) : null,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            children: [
+                              IconBox(iconFor(items[i].kind), size: 40, radius: 12),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      items[i].title,
+                                      style: AppText.bodyStrong,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      '${items[i].pages} ${items[i].pages == 1 ? 'page' : 'pages'} · ${ago(items[i].time)}',
+                                      style: AppText.caption.copyWith(color: AppColors.ink2),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              items[i].ok
+                                  ? IconBox(
+                                      Icons.check_rounded,
+                                      size: 28,
+                                      radius: 999,
+                                      bg: AppColors.successBg,
+                                      fg: AppColors.success,
+                                    )
+                                  : IconBox(
+                                      Icons.close_rounded,
+                                      size: 28,
+                                      radius: 999,
+                                      bg: AppColors.dangerBg,
+                                      fg: AppColors.danger,
+                                    ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
   }
 }

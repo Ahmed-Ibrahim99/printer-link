@@ -46,7 +46,7 @@ void main() {
 
   test('photo (landscape, auto-rotated) in photo mode', () async {
     // synthetic landscape "photo": sky gradient, sun, hills, a face-like disc
-    final w = 1600, h = 1000;
+    const w = 1600, h = 1000;
     final im = img.Image(width: w, height: h);
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
@@ -67,8 +67,9 @@ void main() {
 
   test('test page in text mode', () async {
     await printTo(
-        'testpage',
-        TestPageSource(printerName: 'HP LaserJet P1102', details: {'Connection': 'USB 03F0:002A'}),
-        const PrintSettings(halftone: HalftoneMode.document));
+      'testpage',
+      TestPageSource(printerName: 'HP LaserJet P1102', details: {'Connection': 'USB 03F0:002A'}),
+      const PrintSettings(halftone: HalftoneMode.document),
+    );
   }, timeout: const Timeout(Duration(minutes: 3)));
 }

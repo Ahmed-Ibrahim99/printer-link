@@ -26,19 +26,19 @@ class PwgIppDriver extends PrinterDriver {
   PrintTransport get transport => PrintTransport.ipp;
 
   static String pwgMediaName(PaperSize p) => switch (p) {
-        PaperSize.a4 => 'iso_a4_210x297mm',
-        PaperSize.letter => 'na_letter_8.5x11in',
-        PaperSize.legal => 'na_legal_8.5x14in',
-        PaperSize.a5 => 'iso_a5_148x210mm',
-        PaperSize.executive => 'na_executive_7.25x10.5in',
-      };
+    PaperSize.a4 => 'iso_a4_210x297mm',
+    PaperSize.letter => 'na_letter_8.5x11in',
+    PaperSize.legal => 'na_legal_8.5x14in',
+    PaperSize.a5 => 'iso_a5_148x210mm',
+    PaperSize.executive => 'na_executive_7.25x10.5in',
+  };
 
   @override
   Uint8List beginJob(JobConfig c) => switch (c.ippFormat) {
-        'image/urf' => urfFileHeader(0),
-        'image/jpeg' => Uint8List(0),
-        _ => Uint8List.fromList('RaS2'.codeUnits), // PWG sync word
-      };
+    'image/urf' => urfFileHeader(0),
+    'image/jpeg' => Uint8List(0),
+    _ => Uint8List.fromList('RaS2'.codeUnits), // PWG sync word
+  };
 
   /// Apple raster file header; [pages] may be patched in once known.
   static Uint8List urfFileHeader(int pages) {
@@ -93,9 +93,11 @@ class PwgIppDriver extends PrinterDriver {
     final rs = Resampler(page, dpi.toDouble(), width: width);
     final lut = toneLut(c.darkness);
     final w = ByteWriter();
-    w.bytes(c.ippFormat == 'image/urf'
-        ? urfPageHeader(width, height, dpi, color: color, duplex: c.duplex)
-        : pageHeader(c, width, height, color: color, pageCount: 0));
+    w.bytes(
+      c.ippFormat == 'image/urf'
+          ? urfPageHeader(width, height, dpi, color: color, duplex: c.duplex)
+          : pageHeader(c, width, height, color: color, pageCount: 0),
+    );
 
     var prev = Uint8List(width * bpp);
     var cur = Uint8List(width * bpp);
@@ -199,6 +201,7 @@ class PwgIppDriver extends PrinterDriver {
     str(1732, pwgMediaName(c.paper)); // PageSizeName
     return bytes;
   }
+
   @override
   Uint8List endJob(JobConfig c, int pageCount) => Uint8List(0);
 }

@@ -12,7 +12,8 @@ import 'support/memory_printer.dart';
 /// every command the way the real firmware would (length field, checksum).
 class FakePixma extends MemoryPrinterApi {
   FakePixma({this.calibrateAfter = 2, this.blockRows = 100})
-      : super(devices: [
+    : super(
+        devices: [
           UsbDeviceInfo(
             name: '/dev/bus/usb/001/007',
             vendorId: 0x04a9,
@@ -23,8 +24,10 @@ class FakePixma extends MemoryPrinterApi {
             isPrinter: true,
             hasMassStorage: false,
             hasScanner: true,
-          )
-        ], deviceId: 'MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:MP140 series;CLS:PRINTER;');
+          ),
+        ],
+        deviceId: 'MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:MP140 series;CLS:PRINTER;',
+      );
 
   final int calibrateAfter;
   final int blockRows;

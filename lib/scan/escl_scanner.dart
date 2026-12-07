@@ -37,10 +37,11 @@ class EsclCapabilities {
 
   bool get color => colorModes.contains('RGB24');
 
-  static List<String> _all(String xml, String tag) => RegExp('<(?:[a-zA-Z]+:)?$tag>([^<]*)</(?:[a-zA-Z]+:)?$tag>')
-      .allMatches(xml)
-      .map((m) => m.group(1)!.trim())
-      .toList();
+  static List<String> _all(String xml, String tag) =>
+      RegExp('<(?:[a-zA-Z]+:)?$tag>([^<]*)</(?:[a-zA-Z]+:)?$tag>')
+          .allMatches(xml)
+          .map((m) => m.group(1)!.trim())
+          .toList();
 
   static String? _section(String xml, String tag) {
     final m = RegExp('<(?:[a-zA-Z]+:)?$tag[ >].*?</(?:[a-zA-Z]+:)?$tag>', dotAll: true).firstMatch(xml);
@@ -51,10 +52,7 @@ class EsclCapabilities {
     final platen = _section(xml, 'Platen');
     final adf = _section(xml, 'Adf');
     final source = platen ?? adf ?? xml;
-    final res = <int>{
-      ..._all(source, 'XResolution').map(int.tryParse).whereType<int>(),
-    }.toList()
-      ..sort();
+    final res = <int>{..._all(source, 'XResolution').map(int.tryParse).whereType<int>()}.toList()..sort();
     int max(String tag, int fallback) {
       final v = _all(source, tag).map(int.tryParse).whereType<int>();
       return v.isEmpty ? fallback : v.reduce((a, b) => a > b ? a : b);
@@ -81,9 +79,9 @@ class EsclStatus {
   final String? adfState; // ScannerAdfLoaded, ScannerAdfEmpty, ScannerAdfJam…
 
   factory EsclStatus.parse(String xml) => EsclStatus(
-        EsclCapabilities._all(xml, 'State').firstOrNull ?? 'Idle',
-        EsclCapabilities._all(xml, 'AdfState').firstOrNull,
-      );
+    EsclCapabilities._all(xml, 'State').firstOrNull ?? 'Idle',
+    EsclCapabilities._all(xml, 'AdfState').firstOrNull,
+  );
 
   bool get feederEmpty => adfState == 'ScannerAdfEmpty';
 }
@@ -162,8 +160,8 @@ class EsclScanner {
     final mode = color && caps.colorModes.contains('RGB24')
         ? 'RGB24'
         : caps.colorModes.contains('Grayscale8') || caps.colorModes.isEmpty
-            ? 'Grayscale8'
-            : caps.colorModes.first;
+        ? 'Grayscale8'
+        : caps.colorModes.first;
     final res = caps.resolutions.contains(dpi)
         ? dpi
         : caps.resolutions.reduce((a, b) => (a - dpi).abs() <= (b - dpi).abs() ? a : b);
@@ -183,8 +181,12 @@ class EsclScanner {
     var tries = 0;
     while (true) {
       if (_cancel) throw const ScanCancelled();
-      created = await http.request('POST', '$base/ScanJobs',
-          headers: const {'Content-Type': 'text/xml'}, body: [Uint8List.fromList(xml.codeUnits)]);
+      created = await http.request(
+        'POST',
+        '$base/ScanJobs',
+        headers: const {'Content-Type': 'text/xml'},
+        body: [Uint8List.fromList(xml.codeUnits)],
+      );
       if (created.status == 201 || created.status == 200) break;
       if (created.status == 409 || created.status == 503) {
         if (source == ScanSource.feeder) {
@@ -209,8 +211,9 @@ class EsclScanner {
       while (true) {
         if (_cancel) throw const ScanCancelled();
         onProgress?.call(
-            source == ScanSource.feeder ? (0.1 + pages.length * 0.15).clamp(0.1, 0.95) : 0.3,
-            pages.isEmpty ? 'Scanning' : 'Scanning page ${pages.length + 1}');
+          source == ScanSource.feeder ? (0.1 + pages.length * 0.15).clamp(0.1, 0.95) : 0.3,
+          pages.isEmpty ? 'Scanning' : 'Scanning page ${pages.length + 1}',
+        );
         final r = await http.request('GET', '$job/NextDocument', timeout: const Duration(minutes: 3));
         if (r.status == 200 && r.body.isNotEmpty) {
           pages.add(r.body);

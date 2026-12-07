@@ -25,8 +25,10 @@ class PostScriptDriver extends PrinterDriver {
   Uint8List beginJob(JobConfig c) {
     final w = ByteWriter();
     if (c.pjl) w.ascii('\x1b%-12345X@PJL JOB\r\n@PJL ENTER LANGUAGE=POSTSCRIPT\r\n');
-    w.ascii('%!PS-Adobe-3.0\n%%Creator: PrintLink\n%%Title: ${c.jobName.replaceAll(RegExp(r'[\r\n]'), ' ')}\n'
-        '%%LanguageLevel: 2\n%%Pages: (atend)\n%%EndComments\n');
+    w.ascii(
+      '%!PS-Adobe-3.0\n%%Creator: PrintLink\n%%Title: ${c.jobName.replaceAll(RegExp(r'[\r\n]'), ' ')}\n'
+      '%%LanguageLevel: 2\n%%Pages: (atend)\n%%EndComments\n',
+    );
     final pw = (c.paper.widthMm / 25.4 * 72).round();
     final ph = (c.paper.heightMm / 25.4 * 72).round();
     w.ascii('%%BeginSetup\n<< /PageSize [$pw $ph] >> setpagedevice\n%%EndSetup\n');
@@ -57,9 +59,11 @@ class PostScriptDriver extends PrinterDriver {
     w.ascii('%%Page: ${pageIndex + 1} ${pageIndex + 1}\n');
     w.ascii('gsave\n$pw $ph scale\n');
     w.ascii(color ? '/DeviceRGB setcolorspace\n' : '/DeviceGray setcolorspace\n');
-    w.ascii('<< /ImageType 1 /Width $width /Height $height /BitsPerComponent 8\n'
-        '   /Decode [${color ? '0 1 0 1 0 1' : '0 1'}] /ImageMatrix [$width 0 0 -$height 0 $height]\n'
-        '   /DataSource currentfile /ASCII85Decode filter /RunLengthDecode filter >> image\n');
+    w.ascii(
+      '<< /ImageType 1 /Width $width /Height $height /BitsPerComponent 8\n'
+      '   /Decode [${color ? '0 1 0 1 0 1' : '0 1'}] /ImageMatrix [$width 0 0 -$height 0 $height]\n'
+      '   /DataSource currentfile /ASCII85Decode filter /RunLengthDecode filter >> image\n',
+    );
     w.bytes(ascii85(runLengthEncode(raw)));
     w.ascii('~>\ngrestore\nshowpage\n');
     return w.take();

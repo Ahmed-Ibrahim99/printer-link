@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:printlink/data/app_store.dart';
 import 'package:printlink/main.dart';
 import 'package:printlink/print/print_source.dart';
 import 'package:printlink/printer/printer_controller.dart';
 import 'package:printlink/ui/note_screen.dart';
 import 'package:printlink/ui/preview_screen.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/memory_printer.dart';
@@ -109,7 +109,11 @@ void main() {
     final (printer, store) = await tester.runAsync(() => setup(api)) as (PrinterController, AppStore);
     await tester.pumpWidget(PrintLinkApp(printer: printer, store: store, googleFonts: false));
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
-    nav.push(MaterialPageRoute(builder: (_) => PreviewScreen(source: TestPageSource(printerName: 'x'))));
+    nav.push(
+      MaterialPageRoute(
+        builder: (_) => PreviewScreen(source: TestPageSource(printerName: 'x')),
+      ),
+    );
     await settle(tester);
     expect(find.text('Connect printer to print'), findsOneWidget);
     printer.dispose();

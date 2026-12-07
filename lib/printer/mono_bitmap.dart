@@ -6,8 +6,8 @@ import 'dart:typed_data';
 /// bit set = black (toner).
 class MonoBitmap {
   MonoBitmap(this.width, this.height, [Uint8List? data])
-      : bytesPerRow = (width + 7) >> 3,
-        data = data ?? Uint8List(((width + 7) >> 3) * height) {
+    : bytesPerRow = (width + 7) >> 3,
+      data = data ?? Uint8List(((width + 7) >> 3) * height) {
     if (this.data.length < bytesPerRow * height) {
       throw ArgumentError('data too small for ${width}x$height');
     }
@@ -18,8 +18,7 @@ class MonoBitmap {
   final int bytesPerRow;
   final Uint8List data;
 
-  bool get(int x, int y) =>
-      (data[y * bytesPerRow + (x >> 3)] & (0x80 >> (x & 7))) != 0;
+  bool get(int x, int y) => (data[y * bytesPerRow + (x >> 3)] & (0x80 >> (x & 7))) != 0;
 
   void set(int x, int y, bool black) {
     final i = y * bytesPerRow + (x >> 3);
@@ -117,8 +116,7 @@ double _pow(double x, double e) {
 // which a laser engine reproduces far more reliably than single dots.
 const List<int> _bayer4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-void _document(Uint8List gray, int sw, int sh, MonoBitmap out, int pageWidth,
-    Uint8List lut) {
+void _document(Uint8List gray, int sw, int sh, MonoBitmap out, int pageWidth, Uint8List lut) {
   final th = out.height;
   final bpl = out.bytesPerRow;
   final data = out.data;
@@ -182,8 +180,7 @@ void _document(Uint8List gray, int sw, int sh, MonoBitmap out, int pageWidth,
   }
 }
 
-void _photo(Uint8List gray, int sw, int sh, MonoBitmap out, int pageWidth,
-    Uint8List lut) {
+void _photo(Uint8List gray, int sw, int sh, MonoBitmap out, int pageWidth, Uint8List lut) {
   // Error diffusion at a resolution of at most ~300 dpi (2x2 dot cells), then
   // replicate onto the 600 dpi grid.
   final th = out.height;

@@ -109,10 +109,10 @@ abstract final class AppColors {
   static Color get shadow => current.shadow;
 
   static LinearGradient get heroGradient => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [current.heroStart, current.heroEnd],
-      );
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [current.heroStart, current.heroEnd],
+  );
 }
 
 /// Text styles from the Figma type scale (Plus Jakarta Sans).
@@ -120,13 +120,13 @@ abstract final class AppText {
   static String? family;
 
   static TextStyle _s(double size, double height, FontWeight w, {double spacing = 0}) => TextStyle(
-        fontFamily: family,
-        fontSize: size,
-        height: height / size,
-        fontWeight: w,
-        letterSpacing: spacing,
-        color: AppColors.ink,
-      );
+    fontFamily: family,
+    fontSize: size,
+    height: height / size,
+    fontWeight: w,
+    letterSpacing: spacing,
+    color: AppColors.ink,
+  );
 
   static TextStyle get display => _s(28, 34, FontWeight.w800, spacing: -0.4);
   static TextStyle get title => _s(20, 26, FontWeight.w700, spacing: -0.2);
@@ -188,21 +188,29 @@ ThemeData buildTheme(Palette p) {
       filled: true,
       fillColor: p.surface,
       hintStyle: TextStyle(color: p.ink3),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.border)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.border)),
-      focusedBorder:
-          OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.primary, width: 1.5)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: p.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: p.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: p.primary, width: 1.5),
+      ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primary),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-    }),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {TargetPlatform.android: FadeForwardsPageTransitionsBuilder()},
+    ),
   );
 }
 
 SystemUiOverlayStyle overlayStyleFor(Palette p) => SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: p.brightness == Brightness.dark ? Brightness.light : Brightness.dark,
-      systemNavigationBarColor: p.brightness == Brightness.dark ? p.bg : Colors.white,
-      systemNavigationBarIconBrightness: p.brightness == Brightness.dark ? Brightness.light : Brightness.dark,
-    );
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: p.brightness == Brightness.dark ? Brightness.light : Brightness.dark,
+  systemNavigationBarColor: p.brightness == Brightness.dark ? p.bg : Colors.white,
+  systemNavigationBarIconBrightness: p.brightness == Brightness.dark ? Brightness.light : Brightness.dark,
+);

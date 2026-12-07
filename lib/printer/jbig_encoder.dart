@@ -29,8 +29,13 @@ class JbigEncoder {
   static const int _markerSdnorm = 0x02;
 
   /// Builds the 20 byte BIH (bi-level image header).
-  static Uint8List header(int width, int height,
-      {int l0 = 128, int order = orderIleaveSmid, int options = zjsOptions}) {
+  static Uint8List header(
+    int width,
+    int height, {
+    int l0 = 128,
+    int order = orderIleaveSmid,
+    int options = zjsOptions,
+  }) {
     final b = ByteData(20);
     b.setUint8(0, 0); // DL
     b.setUint8(1, 0); // D
@@ -48,8 +53,7 @@ class JbigEncoder {
 
   /// Encodes [bitmap] and returns the complete BIE (BIH followed by the
   /// stripe data). The caller's bitmap is not modified.
-  static Uint8List encode(Uint8List bitmap, int width, int height,
-      {int l0 = 128}) {
+  static Uint8List encode(Uint8List bitmap, int width, int height, {int l0 = 128}) {
     final out = BytesBuilder(copy: false);
     out.add(header(width, height, l0: l0));
     out.add(encodeStripes(bitmap, width, height, l0: l0));
@@ -57,8 +61,7 @@ class JbigEncoder {
   }
 
   /// Encodes only the stripe data (BID) that follows the BIH.
-  static Uint8List encodeStripes(Uint8List bitmap, int width, int height,
-      {int l0 = 128}) {
+  static Uint8List encodeStripes(Uint8List bitmap, int width, int height, {int l0 = 128}) {
     if (width <= 0 || height <= 0) {
       throw ArgumentError('Image must not be empty');
     }
@@ -145,8 +148,7 @@ class JbigEncoder {
           do {
             lineH1 = (lineH1 << 1) & 0xffffffff;
             lineH2 = (lineH2 << 1) & 0xffffffff;
-            enc.encode(((lineH2 >> 10) & 0x3f0) | ((lineH1 >> 9) & 0x00f),
-                (lineH1 >> 8) & 1);
+            enc.encode(((lineH2 >> 10) & 0x3f0) | ((lineH1 >> 9) & 0x00f), (lineH1 >> 8) & 1);
           } while ((++j & 7) != 0 && j < width);
         }
       }

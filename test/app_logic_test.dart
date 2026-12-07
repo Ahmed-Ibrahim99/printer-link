@@ -61,8 +61,10 @@ void main() {
     });
 
     test('paper out and jam', () {
-      expect(PjlStatus.parse('@PJL USTATUS DEVICE\nCODE=41213\nDISPLAY="LOAD PAPER"\n')!.condition,
-          PjlCondition.paperOut);
+      expect(
+        PjlStatus.parse('@PJL USTATUS DEVICE\nCODE=41213\nDISPLAY="LOAD PAPER"\n')!.condition,
+        PjlCondition.paperOut,
+      );
       expect(PjlStatus.parse('@PJL USTATUS DEVICE\nCODE=42000\n')!.friendly, 'Paper jam');
       expect(PjlStatus.parse('garbage'), isNull);
     });
@@ -94,7 +96,10 @@ void main() {
     });
 
     test('asks for permission once and connects when granted', () async {
-      final api = MemoryPrinterApi(devices: [MemoryPrinterApi.p1102(permission: false)], deviceId: MemoryPrinterApi.p1102Id);
+      final api = MemoryPrinterApi(
+        devices: [MemoryPrinterApi.p1102(permission: false)],
+        deviceId: MemoryPrinterApi.p1102Id,
+      );
       final c = PrinterController(api);
       await c.start();
       expect(api.permissionRequests, hasLength(1));
@@ -118,7 +123,13 @@ void main() {
 
       api.devices = [
         UsbDeviceInfo(
-            name: 'x', vendorId: 0x03f0, productId: 0x002a, hasPermission: true, isPrinter: false, hasMassStorage: true)
+          name: 'x',
+          vendorId: 0x03f0,
+          productId: 0x002a,
+          hasPermission: true,
+          isPrinter: false,
+          hasMassStorage: true,
+        ),
       ];
       await c.refresh();
       expect(c.state, ConnState.smartInstall);
@@ -159,7 +170,11 @@ void main() {
       final printer = await readyPrinter(api);
       final src = TestPageSource(printerName: 'HP LaserJet P1102', details: {'Connection': 'USB'});
       final job = PrintJob(
-          source: src, settings: const PrintSettings(paper: PaperSize.a4), printer: printer, encoder: syncEncoder);
+        source: src,
+        settings: const PrintSettings(paper: PaperSize.a4),
+        printer: printer,
+        encoder: syncEncoder,
+      );
       await job.run();
       expect(job.phase, JobPhase.done, reason: job.message);
       expect(job.totalSheets, 1);
@@ -191,10 +206,11 @@ void main() {
       final printer = await readyPrinter(api);
       final note = TextNoteSource(noteTitle: 'Shopping', body: 'Milk\nEggs\nPaper');
       final job = PrintJob(
-          source: note,
-          settings: const PrintSettings(paper: PaperSize.letter, copies: 2, tonerSave: true),
-          printer: printer,
-          encoder: syncEncoder);
+        source: note,
+        settings: const PrintSettings(paper: PaperSize.letter, copies: 2, tonerSave: true),
+        printer: printer,
+        encoder: syncEncoder,
+      );
       await job.run();
       expect(job.phase, JobPhase.done, reason: job.message);
       final parsed = parseJob(api.received.toBytes());
@@ -224,13 +240,17 @@ void main() {
 
     test('a stalled printer fails the job with a helpful message and resets', () async {
       final api = MemoryPrinterApi(
-          devices: [MemoryPrinterApi.p1102()], deviceId: MemoryPrinterApi.p1102Id, failAfterBytes: 5000);
+        devices: [MemoryPrinterApi.p1102()],
+        deviceId: MemoryPrinterApi.p1102Id,
+        failAfterBytes: 5000,
+      );
       final printer = await readyPrinter(api);
       final job = PrintJob(
-          source: TestPageSource(printerName: 'P1102'),
-          settings: const PrintSettings(),
-          printer: printer,
-          encoder: syncEncoder);
+        source: TestPageSource(printerName: 'P1102'),
+        settings: const PrintSettings(),
+        printer: printer,
+        encoder: syncEncoder,
+      );
       await job.run();
       expect(job.phase, JobPhase.failed);
       expect(job.message, contains('stopped accepting data'));
@@ -244,7 +264,11 @@ void main() {
       final printer = PrinterController(api);
       await printer.start();
       final job = PrintJob(
-          source: TestPageSource(printerName: 'P1102'), settings: const PrintSettings(), printer: printer, encoder: syncEncoder);
+        source: TestPageSource(printerName: 'P1102'),
+        settings: const PrintSettings(),
+        printer: printer,
+        encoder: syncEncoder,
+      );
       await job.run();
       expect(job.phase, JobPhase.failed);
       expect(api.received.length, 0);
@@ -253,7 +277,7 @@ void main() {
 
     test('landscape content is rotated onto the portrait sheet', () async {
       final src = _BoxSource(const Size(300, 200));
-      final s = const PrintSettings(paper: PaperSize.a4);
+      const s = PrintSettings(paper: PaperSize.a4);
       expect(PageComposer.rotated(src, 0, s), isTrue);
       expect(PageComposer.rotated(src, 0, s.copyWith(orientation: PageOrientation.portrait)), isFalse);
       final img = await const PageComposer().render(src, 0, s, 30);

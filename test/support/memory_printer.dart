@@ -12,6 +12,7 @@ class MemoryPrinterApi implements UsbPrinterApi {
   int? failAfterBytes;
   bool permissionAnswer = true;
   final BytesBuilder received = BytesBuilder();
+  // ignore: close_sinks
   final controller = StreamController<UsbEvent>.broadcast();
   int opens = 0;
   int resets = 0;
@@ -19,15 +20,15 @@ class MemoryPrinterApi implements UsbPrinterApi {
   final List<String> permissionRequests = [];
 
   static UsbDeviceInfo p1102({bool permission = true}) => UsbDeviceInfo(
-        name: '/dev/bus/usb/001/005',
-        vendorId: 0x03f0,
-        productId: 0x002a,
-        manufacturer: 'Hewlett-Packard',
-        product: 'HP LaserJet Professional P1102',
-        hasPermission: permission,
-        isPrinter: true,
-        hasMassStorage: false,
-      );
+    name: '/dev/bus/usb/001/005',
+    vendorId: 0x03f0,
+    productId: 0x002a,
+    manufacturer: 'Hewlett-Packard',
+    product: 'HP LaserJet Professional P1102',
+    hasPermission: permission,
+    isPrinter: true,
+    hasMassStorage: false,
+  );
 
   static const p1102Id =
       'MFG:Hewlett-Packard;MDL:HP LaserJet Professional P1102;CMD:ZJS,PJL;CLS:PRINTER;FWVER:20100902;';
@@ -53,8 +54,9 @@ class MemoryPrinterApi implements UsbPrinterApi {
                   product: d.product,
                   hasPermission: true,
                   isPrinter: d.isPrinter,
-                  hasMassStorage: d.hasMassStorage)
-              : d
+                  hasMassStorage: d.hasMassStorage,
+                )
+              : d,
       ];
     }
     return permissionAnswer;

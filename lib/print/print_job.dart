@@ -4,13 +4,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
-import '../printer/printer_controller.dart';
 import '../net/http_transport.dart';
 import '../net/ipp_client.dart';
-import '../printer/usb_printer.dart';
 import '../printer/drivers/driver.dart';
 import '../printer/drivers/pwg_driver.dart';
 import '../printer/ipp.dart';
+import '../printer/printer_controller.dart';
+import '../printer/usb_printer.dart';
 import 'page_composer.dart';
 import 'page_encoder.dart';
 import 'print_settings.dart';
@@ -50,12 +50,12 @@ class PrintJob extends ChangeNotifier {
 
   /// Steps shown in the UI: prepare, compress, send, done.
   int get stepIndex => switch (phase) {
-        JobPhase.preparing => sheetsSent == 0 ? 0 : 2,
-        JobPhase.sending => 2,
-        JobPhase.finishing => 3,
-        JobPhase.done => 4,
-        _ => -1,
-      };
+    JobPhase.preparing => sheetsSent == 0 ? 0 : 2,
+    JobPhase.sending => 2,
+    JobPhase.finishing => 3,
+    JobPhase.done => 4,
+    _ => -1,
+  };
 
   double get fraction {
     if (phase == JobPhase.done) return 1;
@@ -65,8 +65,7 @@ class PrintJob extends ChangeNotifier {
 
   Duration get elapsed => (finishedAt ?? DateTime.now()).difference(startedAt ?? DateTime.now());
 
-  bool get isFinished =>
-      phase == JobPhase.done || phase == JobPhase.failed || phase == JobPhase.cancelled;
+  bool get isFinished => phase == JobPhase.done || phase == JobPhase.failed || phase == JobPhase.cancelled;
 
   void _notify() {
     notifyListeners();
@@ -111,29 +110,39 @@ class PrintJob extends ChangeNotifier {
     autoLevels: settings.autoLevels,
     jobName: source.title,
     timestamp: DateTime.now(),
-    pjl: printer.driver.id == 'zjs' ||
+    pjl:
+        printer.driver.id == 'zjs' ||
         (printer.deviceId?.commandSets.any((c) => c.toUpperCase().contains('PJL')) ?? false),
     ippFormat: printer.ipp?.bestFormat ?? 'image/pwg-raster',
     ippDpi: printer.ipp?.dpiFor(printer.ipp?.bestFormat ?? 'image/pwg-raster') ?? 300,
     duplex: settings.duplex && printer.supportsDuplex,
   );
+
   /// Sends a whole document as one IPP Print-Job.
   Future<void> _sendIpp(List<Uint8List> document, JobConfig c, String name) async {
     if (_cancel) throw const _Cancelled();
-    final req = printJobRequest(printer.nextIppRequestId(),
-        jobName: name,
-        format: c.ippFormat,
-        color: c.color,
-        duplex: c.duplex,
-        media: PwgIppDriver.pwgMediaName(c.paper),
-        uri: printer.ippUri);
-    final r = await printer.ippExchange(req.encode(), document: document, onProgress: (sent, total) {
-      bytesSent = sent;
-      _notify();
-    });
+    final req = printJobRequest(
+      printer.nextIppRequestId(),
+      jobName: name,
+      format: c.ippFormat,
+      color: c.color,
+      duplex: c.duplex,
+      media: PwgIppDriver.pwgMediaName(c.paper),
+      uri: printer.ippUri,
+    );
+    final r = await printer.ippExchange(
+      req.encode(),
+      document: document,
+      onProgress: (sent, total) {
+        bytesSent = sent;
+        _notify();
+      },
+    );
     if (!r.ok) {
       final msg = r.group(IppTag.operationAttributes)['status-message']?.firstOrNull;
-      throw StateError('The printer refused the job (IPP status 0x${r.statusCode.toRadixString(16)}${msg != null ? ': $msg' : ''})');
+      throw StateError(
+        'The printer refused the job (IPP status 0x${r.statusCode.toRadixString(16)}${msg != null ? ': $msg' : ''})',
+      );
     }
   }
 
@@ -229,7 +238,8 @@ class PrintJob extends ChangeNotifier {
         } else if (!ipp) {
           await _send(tail);
         }
-      });      phase = JobPhase.done;
+      });
+      phase = JobPhase.done;
       message = totalSheets == 1 ? '1 page sent to the printer' : '$totalSheets pages sent to the printer';
     } on _Cancelled {
       phase = JobPhase.cancelled;
@@ -241,8 +251,9 @@ class PrintJob extends ChangeNotifier {
       } else {
         phase = JobPhase.failed;
         message = switch (e.code) {
-          'TIMEOUT' => 'The printer stopped accepting data. Check that it has paper, '
-              'the door is closed and no light is blinking.',
+          'TIMEOUT' =>
+            'The printer stopped accepting data. Check that it has paper, '
+                'the door is closed and no light is blinking.',
           'DISCONNECTED' => 'The printer was disconnected.',
           _ => 'USB error: ${e.message}',
         };

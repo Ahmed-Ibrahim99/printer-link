@@ -53,6 +53,7 @@ EncodedPage encodePageSync(EncodeRequest r) {
   final page = PageRaster(rgba: rgba, width: r.width, height: r.height, dpi: r.dpi);
   return EncodedPage(driverById(r.driverId).encodePage(page, r.config, r.pageIndex));
 }
+
 /// Rec. 601 luma, composited over white.
 Uint8List rgbaToGray(Uint8List rgba, int w, int h) {
   final n = w * h;

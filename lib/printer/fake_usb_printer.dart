@@ -17,8 +17,12 @@ class FakeUsbPrinterApi implements UsbPrinterApi {
   bool _permission = false;
   bool _open = false;
   bool _cancel = false;
+  // Closed in _finishJob / close.
+  // ignore: close_sinks
   IOSink? _sink;
   int _jobNo = 0;
+  // Lives as long as the app (one fake printer per process).
+  // ignore: close_sinks
   final _events = StreamController<UsbEvent>.broadcast();
   final List<int> _pending = [];
 
@@ -28,16 +32,16 @@ class FakeUsbPrinterApi implements UsbPrinterApi {
       'DES:HP LaserJet Professional P1102;FWVER:20100902;';
 
   UsbDeviceInfo get _info => UsbDeviceInfo(
-        name: _name,
-        vendorId: 0x03f0,
-        productId: 0x002a,
-        manufacturer: 'Hewlett-Packard',
-        product: 'HP LaserJet Professional P1102',
-        serial: 'SIM0001',
-        hasPermission: _permission,
-        isPrinter: true,
-        hasMassStorage: false,
-      );
+    name: _name,
+    vendorId: 0x03f0,
+    productId: 0x002a,
+    manufacturer: 'Hewlett-Packard',
+    product: 'HP LaserJet Professional P1102',
+    serial: 'SIM0001',
+    hasPermission: _permission,
+    isPrinter: true,
+    hasMassStorage: false,
+  );
 
   @override
   Stream<UsbEvent> get events => _events.stream;

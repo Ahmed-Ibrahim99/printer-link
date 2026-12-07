@@ -90,16 +90,9 @@ abstract class PrinterDriver {
 }
 
 /// All drivers, in the order shown to the user.
-const List<PrinterDriver> allDrivers = [
-  ZjsDriver(),
-  CanonBjDriver(),
-  PclDriver(),
-  PostScriptDriver(),
-  PwgIppDriver(),
-];
+const List<PrinterDriver> allDrivers = [ZjsDriver(), CanonBjDriver(), PclDriver(), PostScriptDriver(), PwgIppDriver()];
 
-PrinterDriver driverById(String? id) =>
-    allDrivers.firstWhere((d) => d.id == id, orElse: () => const PclDriver());
+PrinterDriver driverById(String? id) => allDrivers.firstWhere((d) => d.id == id, orElse: () => const PclDriver());
 
 /// Facts about the attached device used to pick a driver.
 class DeviceFacts {

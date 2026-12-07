@@ -55,8 +55,7 @@ class Chunk {
     final type = bd.getUint32(4);
     expect(bd.getUint8(14), 0x5a);
     expect(bd.getUint8(15), 0x5a);
-    chunks.add(Chunk(type, bd.getUint32(8), bd.getUint16(12),
-        Uint8List.sublistView(job, p + 16, p + size)));
+    chunks.add(Chunk(type, bd.getUint32(8), bd.getUint16(12), Uint8List.sublistView(job, p + 16, p + size)));
     p += size;
     if (type == ZjType.endDoc) break;
   }
@@ -151,19 +150,20 @@ void main() {
       w.addPage(MonoBitmap(4992, 7016), realWidth: 4960);
       final job = parseJob(w.endDocument());
       expect(
-          job.pjlHead,
-          '\x1b%-12345X@PJL JOB\n'
-          '@PJL SET JAMRECOVERY=OFF\n'
-          '@PJL SET DENSITY=3\n'
-          '@PJL SET ECONOMODE=OFF\n'
-          '@PJL SET RET=MEDIUM\n'
-          '@PJL INFO STATUS\n'
-          '@PJL USTATUS DEVICE = ON\n'
-          '@PJL USTATUS JOB = ON\n'
-          '@PJL USTATUS PAGE = ON\n'
-          '@PJL USTATUS TIMED = 30\n'
-          '@PJL SET JOBATTR="JobAttr4=20261206090507"\x00'
-          '\x1b%-12345X');
+        job.pjlHead,
+        '\x1b%-12345X@PJL JOB\n'
+        '@PJL SET JAMRECOVERY=OFF\n'
+        '@PJL SET DENSITY=3\n'
+        '@PJL SET ECONOMODE=OFF\n'
+        '@PJL SET RET=MEDIUM\n'
+        '@PJL INFO STATUS\n'
+        '@PJL USTATUS DEVICE = ON\n'
+        '@PJL USTATUS JOB = ON\n'
+        '@PJL USTATUS PAGE = ON\n'
+        '@PJL USTATUS TIMED = 30\n'
+        '@PJL SET JOBATTR="JobAttr4=20261206090507"\x00'
+        '\x1b%-12345X',
+      );
       expect(job.pjlTail, '\x1b%-12345X@PJL EOJ\n\x1b%-12345X');
     });
 
@@ -226,8 +226,7 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 3)));
 
     test('toner saver adds ECONOMODE item first and PJL ECONOMODE=ON', () {
-      final w = ZjsWriter(const ZjsJobOptions(paper: PaperSize.letter, tonerSave: true, density: 5),
-          timestamp: stamp)
+      final w = ZjsWriter(const ZjsJobOptions(paper: PaperSize.letter, tonerSave: true, density: 5), timestamp: stamp)
         ..beginDocument()
         ..addPage(MonoBitmap(5120, 6600), realWidth: 5100);
       final job = parseJob(w.endDocument());
@@ -279,7 +278,13 @@ void main() {
       final black = Uint8List(100 * 140);
       for (final mode in HalftoneMode.values) {
         final b = halftonePage(
-            gray: black, srcWidth: 100, srcHeight: 140, pageWidth: 4960, pageHeight: 700, mode: mode);
+          gray: black,
+          srcWidth: 100,
+          srcHeight: 140,
+          pageWidth: 4960,
+          pageHeight: 700,
+          mode: mode,
+        );
         expect(b.countBlack(), 4960 * 700, reason: mode.name);
         expect(b.get(4961, 10), isFalse);
       }
@@ -289,19 +294,27 @@ void main() {
       final gray = Uint8List(200 * 200)..fillRange(0, 200 * 200, 128);
       for (final mode in HalftoneMode.values) {
         final b = halftonePage(
-            gray: gray, srcWidth: 200, srcHeight: 200, pageWidth: 1200, pageHeight: 1200, mode: mode);
+          gray: gray,
+          srcWidth: 200,
+          srcHeight: 200,
+          pageWidth: 1200,
+          pageHeight: 1200,
+          mode: mode,
+        );
         final ratio = b.countBlack() / (1200 * 1200);
         // photo mode lightens mid tones for dot gain
-        expect(ratio, inInclusiveRange(mode == HalftoneMode.photo ? 0.25 : 0.4,
-            mode == HalftoneMode.photo ? 0.45 : 0.6), reason: mode.name);
+        expect(
+          ratio,
+          inInclusiveRange(mode == HalftoneMode.photo ? 0.25 : 0.4, mode == HalftoneMode.photo ? 0.45 : 0.6),
+          reason: mode.name,
+        );
       }
     });
 
     test('darkness adjusts coverage monotonically', () {
       final gray = Uint8List(64 * 64)..fillRange(0, 64 * 64, 160);
       double cov(double d) {
-        final b = halftonePage(
-            gray: gray, srcWidth: 64, srcHeight: 64, pageWidth: 512, pageHeight: 512, darkness: d);
+        final b = halftonePage(gray: gray, srcWidth: 64, srcHeight: 64, pageWidth: 512, pageHeight: 512, darkness: d);
         return b.countBlack() / (512 * 512);
       }
 

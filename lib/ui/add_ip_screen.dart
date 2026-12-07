@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../app_scope.dart';
 import '../net/discovery.dart';
 import '../net/network_printer.dart';
-import 'net_widgets.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -57,7 +56,7 @@ class _AddIpScreenState extends State<AddIpScreen> {
       _result = p;
       _error = p == null
           ? 'No printer answered at $host${_protocol == 'auto' ? '' : ' (${_label(_protocol)})'}. '
-              'Check the address and that the printer is on.'
+                'Check the address and that the printer is on.'
           : null;
     });
     return p;
@@ -74,21 +73,37 @@ class _AddIpScreenState extends State<AddIpScreen> {
     setState(() => _adding = false);
     await scope.store.savePrinter(ok ? (scope.printer.network ?? named) : named);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ok ? '${scope.printer.displayName} added' : 'Saved, but: ${scope.printer.error ?? 'could not connect'}')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok ? '${scope.printer.displayName} added' : 'Saved, but: ${scope.printer.error ?? 'could not connect'}',
+        ),
+      ),
+    );
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
-  static String _label(String p) => switch (p) { 'ipp' => 'IPP', 'ipps' => 'IPPS', 'raw' => 'RAW 9100', _ => 'Auto' };
+  static String _label(String p) => switch (p) {
+    'ipp' => 'IPP',
+    'ipps' => 'IPPS',
+    'raw' => 'RAW 9100',
+    _ => 'Auto',
+  };
 
   InputDecoration _deco(String hint) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.primary, width: 2)),
-      );
+    hintText: hint,
+    filled: true,
+    fillColor: AppColors.surface,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: AppColors.border),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: AppColors.primary, width: 2),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -96,86 +111,105 @@ class _AddIpScreenState extends State<AddIpScreen> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Column(children: [
-          const TopBar(title: 'Add by IP address'),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                Text('Enter the printer’s address', style: AppText.title),
-                const SizedBox(height: 4),
-                Text('Find it on the printer’s network status page or in your router’s device list.',
-                    style: AppText.body.copyWith(color: AppColors.ink2)),
-                const SizedBox(height: 18),
-                Text('IP address or host name', style: AppText.label.copyWith(color: AppColors.ink2)),
-                const SizedBox(height: 6),
-                TextField(
-                  key: const ValueKey('ip-field'),
-                  controller: _host,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  style: AppText.bodyStrong,
-                  decoration: _deco('e.g. 192.168.1.34 or printer.local'),
-                  onChanged: (_) => setState(() => _result = null),
-                  onSubmitted: (_) => _check(),
-                ),
-                const SizedBox(height: 16),
-                Text('Protocol', style: AppText.label.copyWith(color: AppColors.ink2)),
-                const SizedBox(height: 6),
-                Segmented<String>(
-                  options: const {'auto': 'Auto', 'ipp': 'IPP', 'ipps': 'IPPS', 'raw': 'RAW 9100'},
-                  value: _protocol,
-                  onChanged: (v) => setState(() {
-                    _protocol = v;
-                    _result = null;
-                  }),
-                ),
-                const SizedBox(height: 16),
-                Text('Name (optional)', style: AppText.label.copyWith(color: AppColors.ink2)),
-                const SizedBox(height: 6),
-                TextField(controller: _name, style: AppText.bodyStrong, decoration: _deco('e.g. Office printer')),
-                const SizedBox(height: 16),
-                if (_error != null)
-                  TipBox(text: _error!, icon: Icons.error_outline_rounded, warning: true)
-                else if (r != null)
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: AppColors.successBg, borderRadius: BorderRadius.circular(18)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Icon(Icons.check_rounded, color: AppColors.success, size: 18),
-                        const SizedBox(width: 8),
-                        Text('Printer answered', style: AppText.label.copyWith(color: AppColors.success)),
-                      ]),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          r.model ?? r.name,
-                          r.protocolLabel,
-                          if (r.color == true) 'colour',
-                          if (r.duplex == true) '2‑sided',
-                          if (r.hasScanner) 'scanner (eSCL)',
-                        ].join(' · '),
-                        style: AppText.caption.copyWith(color: AppColors.ink),
-                      ),
-                    ]),
+        child: Column(
+          children: [
+            const TopBar(title: 'Add by IP address'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                children: [
+                  Text('Enter the printer’s address', style: AppText.title),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Find it on the printer’s network status page or in your router’s device list.',
+                    style: AppText.body.copyWith(color: AppColors.ink2),
                   ),
-              ],
+                  const SizedBox(height: 18),
+                  Text('IP address or host name', style: AppText.label.copyWith(color: AppColors.ink2)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    key: const ValueKey('ip-field'),
+                    controller: _host,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    style: AppText.bodyStrong,
+                    decoration: _deco('e.g. 192.168.1.34 or printer.local'),
+                    onChanged: (_) => setState(() => _result = null),
+                    onSubmitted: (_) => _check(),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Protocol', style: AppText.label.copyWith(color: AppColors.ink2)),
+                  const SizedBox(height: 6),
+                  Segmented<String>(
+                    expand: true,
+                    options: const {'auto': 'Auto', 'ipp': 'IPP', 'ipps': 'IPPS', 'raw': 'RAW 9100'},
+                    value: _protocol,
+                    onChanged: (v) => setState(() {
+                      _protocol = v;
+                      _result = null;
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Name (optional)', style: AppText.label.copyWith(color: AppColors.ink2)),
+                  const SizedBox(height: 6),
+                  TextField(controller: _name, style: AppText.bodyStrong, decoration: _deco('e.g. Office printer')),
+                  const SizedBox(height: 16),
+                  if (_error != null)
+                    TipBox(text: _error!, icon: Icons.error_outline_rounded, warning: true)
+                  else if (r != null)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: AppColors.successBg, borderRadius: BorderRadius.circular(18)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.check_rounded, color: AppColors.success, size: 18),
+                              const SizedBox(width: 8),
+                              Text('Printer answered', style: AppText.label.copyWith(color: AppColors.success)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            [
+                              r.model ?? r.name,
+                              r.protocolLabel,
+                              if (r.color == true) 'colour',
+                              if (r.duplex == true) '2‑sided',
+                              if (r.hasScanner) 'scanner (eSCL)',
+                            ].join(' · '),
+                            style: AppText.caption.copyWith(color: AppColors.ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          BottomBar(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              LlButton(label: 'Add printer', icon: Icons.add_rounded, loading: _adding, onPressed: _checking ? null : _add),
-              const SizedBox(height: 10),
-              LlButton(
-                  label: 'Test connection',
-                  icon: Icons.refresh_rounded,
-                  primary: false,
-                  loading: _checking,
-                  onPressed: _adding ? null : _check),
-            ]),
-          ),
-        ]),
+            BottomBar(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LlButton(
+                    label: 'Add printer',
+                    icon: Icons.add_rounded,
+                    loading: _adding,
+                    onPressed: _checking ? null : _add,
+                  ),
+                  const SizedBox(height: 10),
+                  LlButton(
+                    label: 'Test connection',
+                    icon: Icons.refresh_rounded,
+                    primary: false,
+                    loading: _checking,
+                    onPressed: _adding ? null : _check,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

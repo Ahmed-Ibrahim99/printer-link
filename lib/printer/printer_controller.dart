@@ -64,8 +64,8 @@ class PrinterController extends ChangeNotifier {
     this.onNetworkConnected,
     HttpTransport Function(String host, int port, bool tls)? httpFactory,
     RawConnect? rawConnect,
-  })  : _httpFactory = httpFactory ?? ((h, p, tls) => NetHttpTransport(h, p, tls: tls)),
-        _rawConnect = rawConnect ?? ((h, p) => Socket.connect(h, p, timeout: const Duration(seconds: 8)));
+  }) : _httpFactory = httpFactory ?? ((h, p, tls) => NetHttpTransport(h, p, tls: tls)),
+       _rawConnect = rawConnect ?? ((h, p) => Socket.connect(h, p, timeout: const Duration(seconds: 8)));
 
   final UsbPrinterApi api;
 
@@ -143,16 +143,22 @@ class PrinterController extends ChangeNotifier {
     return device?.label ?? 'USB printer';
   }
 
-  /// "USB", "Wi‑Fi · 192.168.1.34".
+  /// "USB", "Wi‑Fi" or "Wi‑Fi Direct".
+  String get linkName => !isNetwork
+      ? 'USB'
+      : (network?.direct ?? false)
+      ? 'Wi‑Fi Direct'
+      : 'Wi‑Fi';
+
+  /// "USB · 03F0:002A", "Wi‑Fi · 192.168.1.34".
   String get connectionLabel {
-    if (isNetwork && network != null) return '${network!.direct ? 'Wi‑Fi Direct' : 'Wi‑Fi'} · ${network!.host}';
+    if (isNetwork && network != null) return '$linkName · ${network!.host}';
     final d = device;
     return d == null ? 'USB' : 'USB · ${d.vidPid}';
   }
 
   /// The connected device has a Canon PIXMA scanner over USB.
-  bool get canScanPixma =>
-      isConnected && !isNetwork && (device?.hasScanner ?? false) && (device?.isCanon ?? false);
+  bool get canScanPixma => isConnected && !isNetwork && (device?.hasScanner ?? false) && (device?.isCanon ?? false);
 
   /// The connected device has a scanner this app can drive.
   bool get canScan => isConnected && (canScanPixma || escl != null);
@@ -269,8 +275,7 @@ class PrinterController extends ChangeNotifier {
         return;
       }
     }
-    final printers = devices.where((d) => d.isPrinter).toList()
-      ..sort((a, b) => (b.isHp ? 1 : 0) - (a.isHp ? 1 : 0));
+    final printers = devices.where((d) => d.isPrinter).toList()..sort((a, b) => (b.isHp ? 1 : 0) - (a.isHp ? 1 : 0));
     if (printers.isEmpty) {
       final hp = devices.where((d) => d.isHp && d.hasMassStorage).toList();
       if (hp.isNotEmpty) {
@@ -327,7 +332,13 @@ class PrinterController extends ChangeNotifier {
     final manual = key == null ? null : driverOverride?.call(key);
     driverIsManual = manual != null;
     driver = driverById(manual ?? detected ?? 'pcl');
-    _log('driver ${driver.id}${driverIsManual ? ' (manual)' : detected == null ? ' (guess)' : ''}');
+    _log(
+      'driver ${driver.id}${driverIsManual
+          ? ' (manual)'
+          : detected == null
+          ? ' (guess)'
+          : ''}',
+    );
   }
 
   /// Requests permission if needed and opens the USB printer.
@@ -383,8 +394,10 @@ class PrinterController extends ChangeNotifier {
         ipp = await _ipp!.attributes(timeout: const Duration(seconds: 30));
         _log('ipp: ${ipp!.makeModel}, formats ${ipp!.formats.join(',')}');
         if (ipp!.bestFormat == null) {
-          throw StateError('The printer accepts none of the formats PrintLink can send '
-              '(${ipp!.formats.join(', ')})');
+          throw StateError(
+            'The printer accepts none of the formats PrintLink can send '
+            '(${ipp!.formats.join(', ')})',
+          );
         }
       } else {
         await _readPort();
@@ -464,13 +477,7 @@ class PrinterController extends ChangeNotifier {
         if (ipp != null) {
           _log('ipp: ${ipp!.makeModel}, formats ${ipp!.formats.join(',')}');
           if (ipp!.deviceId != null) deviceId = DeviceId.parse(ipp!.deviceId);
-          cur = cur.copyWith(
-            model: ipp!.makeModel,
-            uuid: cur.uuid ?? ipp!.uuid?.replaceFirst('urn:uuid:', ''),
-            formats: {...cur.formats, ...ipp!.formats}.toList(),
-            color: ipp!.colorSupported,
-            duplex: ipp!.duplexSupported,
-          );
+          cur = cur.withIpp(ipp!);
         }
       }
       network = cur;
@@ -484,6 +491,10 @@ class PrinterController extends ChangeNotifier {
         detected = deviceId == null ? null : detectDriver(DeviceFacts(deviceId: deviceId!, vendorId: 0));
         if (detected == 'ipp') detected = null;
         detected ??= _driverFromFormats(cur.formats);
+      }
+      if (detected == null && !cur.hasRaw) {
+        if (ipp == null) throw StateError('${cur.name} does not answer over IPP');
+        throw StateError('The printer accepts none of the formats PrintLink can send (${ipp!.formats.join(', ')})');
       }
       _chooseDriver(detected);
       if (driver.transport == PrintTransport.ipp && ipp?.bestFormat == null) {
@@ -631,8 +642,11 @@ class PrinterController extends ChangeNotifier {
   }
 
   /// Sends one IPP request (and document) and decodes the reply.
-  Future<IppResponse> ippExchange(Uint8List request,
-      {List<Uint8List> document = const [], void Function(int sent, int total)? onProgress}) async {
+  Future<IppResponse> ippExchange(
+    Uint8List request, {
+    List<Uint8List> document = const [],
+    void Function(int sent, int total)? onProgress,
+  }) async {
     final c = _ipp;
     if (c == null) throw StateError('This printer has no IPP connection');
     return c.send(request, document: document, onProgress: onProgress, timeout: const Duration(minutes: 3));

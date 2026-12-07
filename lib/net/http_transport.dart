@@ -62,12 +62,12 @@ String pathOf(String urlOrPath) {
 /// HTTP over TCP/IP (Wi-Fi printers).
 class NetHttpTransport implements HttpTransport {
   NetHttpTransport(this.host, this.port, {this.tls = false})
-      : _client = HttpClient()
-          ..connectionTimeout = const Duration(seconds: 6)
-          ..idleTimeout = const Duration(seconds: 10)
-          // Printers use self-signed certificates.
-          ..badCertificateCallback = ((cert, host, port) => true)
-          ..userAgent = 'PrintLink';
+    : _client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 6)
+        ..idleTimeout = const Duration(seconds: 10)
+        // Printers use self-signed certificates.
+        ..badCertificateCallback = ((cert, host, port) => true)
+        ..userAgent = 'PrintLink';
 
   final String host;
   final int port;
@@ -188,8 +188,14 @@ class UsbHttpTransport implements HttpTransport {
     return done.future;
   }
 
-  Future<HttpReply> _send(String method, String path, Map<String, String> headers, List<Uint8List> body,
-      void Function(int, int)? onProgress, Duration timeout) async {
+  Future<HttpReply> _send(
+    String method,
+    String path,
+    Map<String, String> headers,
+    List<Uint8List> body,
+    void Function(int, int)? onProgress,
+    Duration timeout,
+  ) async {
     final total = body.fold<int>(0, (a, b) => a + b.length);
     final head = StringBuffer('$method ${pathOf(path)} HTTP/1.1\r\nHost: localhost\r\n');
     headers.forEach((k, v) => head.write('$k: $v\r\n'));

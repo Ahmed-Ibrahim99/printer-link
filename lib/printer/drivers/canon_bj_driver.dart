@@ -34,29 +34,29 @@ class CanonBjDriver extends PrinterDriver {
 
   /// Canon ESC ( P paper size codes.
   static int sizeCode(PaperSize p) => switch (p) {
-        PaperSize.a4 => 0x03,
-        PaperSize.letter => 0x0d,
-        PaperSize.legal => 0x0f,
-        PaperSize.a5 => 0x01,
-        PaperSize.executive => 0x91,
-      };
+    PaperSize.a4 => 0x03,
+    PaperSize.letter => 0x0d,
+    PaperSize.legal => 0x0f,
+    PaperSize.a5 => 0x01,
+    PaperSize.executive => 0x91,
+  };
 
   static (int, int) _paperDots(PaperSize p) => switch (p) {
-        PaperSize.a4 => (4961, 7016),
-        PaperSize.letter => (5100, 6600),
-        PaperSize.legal => (5100, 8400),
-        PaperSize.a5 => (3497, 4961),
-        PaperSize.executive => (4350, 6300),
-      };
+    PaperSize.a4 => (4961, 7016),
+    PaperSize.letter => (5100, 6600),
+    PaperSize.legal => (5100, 8400),
+    PaperSize.a5 => (3497, 4961),
+    PaperSize.executive => (4350, 6300),
+  };
 
   /// Paper size in PostScript points (as Gutenprint's page size tables).
   static (int, int) paperPoints(PaperSize p) => switch (p) {
-        PaperSize.a4 => (595, 842),
-        PaperSize.letter => (612, 792),
-        PaperSize.legal => (612, 1008),
-        PaperSize.a5 => (420, 595),
-        PaperSize.executive => (522, 756),
-      };
+    PaperSize.a4 => (595, 842),
+    PaperSize.letter => (612, 792),
+    PaperSize.legal => (612, 1008),
+    PaperSize.a5 => (420, 595),
+    PaperSize.executive => (522, 756),
+  };
 
   /// Printable width/height in points and dots.
   static ({int wPt, int hPt, int wDots, int hDots}) area(PaperSize p) {
@@ -136,8 +136,13 @@ class CanonBjDriver extends PrinterDriver {
     final a = area(c.paper);
     final width = a.wDots;
     final height = a.hDots;
-    final rs = Resampler(page, dpi.toDouble(),
-        width: width, offsetX: borderLeft * dpi ~/ 72, offsetY: borderTop * dpi ~/ 72);
+    final rs = Resampler(
+      page,
+      dpi.toDouble(),
+      width: width,
+      offsetX: borderLeft * dpi ~/ 72,
+      offsetY: borderTop * dpi ~/ 72,
+    );
     final lut = toneLut(c.darkness);
 
     final out = ByteWriter();
@@ -162,15 +167,29 @@ class CanonBjDriver extends PrinterDriver {
       }
     }
 
+    // Dither thresholds repeat every 8 pixels: one 8-entry row per channel.
+    final thr = [for (var i = 0; i < 4; i++) Int32List(8)];
+    void thresholds(int y) {
+      for (var p = 0; p < 4; p++) {
+        final base = ((y + p * 3) & 7) << 3;
+        final t = thr[p];
+        for (var k = 0; k < 8; k++) {
+          t[k] = bayer8[base | ((k + p * 5) & 7)] * 4 + 2;
+        }
+      }
+    }
+
     for (var y = 0; y < height; y++) {
       for (final l in lines) {
         l.fillRange(0, l.length, 0);
       }
+      thresholds(y);
       if (color) {
         rs.rgbLine(y, rgb);
         final lc = lines[0], lm = lines[1], ly = lines[2], lk = lines[3];
-        for (var x = 0; x < width; x++) {
-          final r = lut[rgb[x * 3]], g = lut[rgb[x * 3 + 1]], b = lut[rgb[x * 3 + 2]];
+        final t0 = thr[0], t1 = thr[1], t2 = thr[2], t3 = thr[3];
+        for (var x = 0, i = 0; x < width; x++, i += 3) {
+          final r = lut[rgb[i]], g = lut[rgb[i + 1]], b = lut[rgb[i + 2]];
           // RGB -> CMYK with full black generation (grey uses black ink)
           var cc = 255 - r, mm = 255 - g, yy = 255 - b;
           var kk = cc < mm ? cc : mm;
@@ -178,29 +197,30 @@ class CanonBjDriver extends PrinterDriver {
           cc -= kk;
           mm -= kk;
           yy -= kk;
+          final k8 = x & 7;
           // 2-bit C / M: 0 none, 1 small, 2 large drop
-          int level3(int v, int phase) {
-            final s = v * 2; // 0..510
-            var lvl = s >> 8;
-            if ((s & 0xff) > bayerThreshold(x, y, phase)) lvl++;
-            return lvl > 2 ? 2 : lvl;
-          }
-
-          final cl = level3(cc, 0);
-          final ml = level3(mm, 1);
+          final cs = cc * 2;
+          var cl = cs >> 8;
+          if ((cs & 0xff) > t0[k8]) cl++;
+          if (cl > 2) cl = 2;
+          final ms = mm * 2;
+          var ml = ms >> 8;
+          if ((ms & 0xff) > t1[k8]) ml++;
+          if (ml > 2) ml = 2;
           final shift = 6 - ((x & 3) << 1);
           if (cl != 0) lc[x >> 2] |= cl << shift;
           if (ml != 0) lm[x >> 2] |= ml << shift;
-          final bit = 0x80 >> (x & 7);
-          if (yy > bayerThreshold(x, y, 2)) ly[x >> 3] |= bit;
-          if (kk > bayerThreshold(x, y, 3)) lk[x >> 3] |= bit;
+          final bit = 0x80 >> k8;
+          if (yy > t2[k8]) ly[x >> 3] |= bit;
+          if (kk > t3[k8]) lk[x >> 3] |= bit;
         }
       } else {
         rs.grayLine(y, gray);
         final lk = lines[0];
+        final t0 = thr[0];
         for (var x = 0; x < width; x++) {
           final k = 255 - lut[gray[x]];
-          if (k > bayerThreshold(x, y)) lk[x >> 3] |= 0x80 >> (x & 7);
+          if (k > t0[x & 7]) lk[x >> 3] |= 0x80 >> (x & 7);
         }
       }
       for (var i = 0; i < nCh; i++) {

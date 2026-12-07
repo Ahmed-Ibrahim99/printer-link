@@ -67,24 +67,15 @@ class Resampler {
   /// Rec.601 luma of line [y] (0 = black, 255 = white), transparent = white.
   void grayLine(int y, Uint8List out) {
     final (j0, j1, fy) = _rows(y);
-    final p = src.rgba;
-    final r0 = j0 * src.width * 4;
-    final r1 = j1 * src.width * 4;
+    final a = _row(0, j0, 1);
+    final b = _row(1, j1, 1);
     final w = src.width;
     for (var x = 0; x < width; x++) {
       final i = _x0[x];
       final f = _fx[x];
       final i1 = i + 1 < w ? i + 1 : i;
-      int lum(int base, int px) {
-        final o = base + px * 4;
-        final a = p[o + 3];
-        var v = (p[o] * 77 + p[o + 1] * 150 + p[o + 2] * 29) >> 8;
-        if (a != 255) v = (v * a + 255 * (255 - a)) ~/ 255;
-        return v;
-      }
-
-      final top = lum(r0, i) * (256 - f) + lum(r0, i1) * f;
-      final bot = lum(r1, i) * (256 - f) + lum(r1, i1) * f;
+      final top = a[i] * (256 - f) + a[i1] * f;
+      final bot = b[i] * (256 - f) + b[i1] * f;
       out[x] = (top * (256 - fy) + bot * fy) >> 16;
     }
   }
@@ -92,27 +83,71 @@ class Resampler {
   /// RGB of line [y] interleaved into [out] (3 bytes per pixel), over white.
   void rgbLine(int y, Uint8List out) {
     final (j0, j1, fy) = _rows(y);
-    final p = src.rgba;
-    final r0 = j0 * src.width * 4;
-    final r1 = j1 * src.width * 4;
+    final a = _row(0, j0, 3);
+    final b = _row(1, j1, 3);
     final w = src.width;
-    for (var x = 0; x < width; x++) {
-      final i = _x0[x];
+    final f0 = 256 - fy;
+    for (var x = 0, o = 0; x < width; x++, o += 3) {
+      final i = _x0[x] * 3;
       final f = _fx[x];
-      final i1 = i + 1 < w ? i + 1 : i;
-      for (var c = 0; c < 3; c++) {
-        int ch(int base, int px) {
-          final o = base + px * 4;
-          final a = p[o + 3];
-          final v = p[o + c];
-          return a == 255 ? v : (v * a + 255 * (255 - a)) ~/ 255;
-        }
+      final g = 256 - f;
+      final i1 = _x0[x] + 1 < w ? i + 3 : i;
+      out[o] = ((a[i] * g + a[i1] * f) * f0 + (b[i] * g + b[i1] * f) * fy) >> 16;
+      out[o + 1] = ((a[i + 1] * g + a[i1 + 1] * f) * f0 + (b[i + 1] * g + b[i1 + 1] * f) * fy) >> 16;
+      out[o + 2] = ((a[i + 2] * g + a[i1 + 2] * f) * f0 + (b[i + 2] * g + b[i1 + 2] * f) * fy) >> 16;
+    }
+  }
 
-        final top = ch(r0, i) * (256 - f) + ch(r0, i1) * f;
-        final bot = ch(r1, i) * (256 - f) + ch(r1, i1) * f;
-        out[x * 3 + c] = (top * (256 - fy) + bot * fy) >> 16;
+  // Two cached source rows, already composited over white (1 = luma, 3 = RGB).
+  final _cacheRow = [-1, -1];
+  final _cacheCh = [0, 0];
+  final _cacheBuf = <Uint8List?>[null, null];
+
+  /// Source row [j] with [ch] channels in cache [slot].
+  Uint8List _row(int slot, int j, int ch) {
+    if (_cacheRow[slot] == j && _cacheCh[slot] == ch) return _cacheBuf[slot]!;
+    final other = 1 - slot;
+    if (_cacheRow[other] == j && _cacheCh[other] == ch) {
+      // swap so the row stays cached for the next line
+      final r = _cacheRow[slot], c = _cacheCh[slot], buf = _cacheBuf[slot];
+      _cacheRow[slot] = j;
+      _cacheCh[slot] = ch;
+      _cacheBuf[slot] = _cacheBuf[other];
+      _cacheRow[other] = r;
+      _cacheCh[other] = c;
+      _cacheBuf[other] = buf;
+      return _cacheBuf[slot]!;
+    }
+    final w = src.width;
+    var buf = _cacheBuf[slot];
+    if (buf == null || buf.length != w * ch) buf = _cacheBuf[slot] = Uint8List(w * ch);
+    final p = src.rgba;
+    final base = j * w * 4;
+    if (ch == 1) {
+      for (var x = 0, o = base; x < w; x++, o += 4) {
+        final al = p[o + 3];
+        var v = (p[o] * 77 + p[o + 1] * 150 + p[o + 2] * 29) >> 8;
+        if (al != 255) v = (v * al + 255 * (255 - al)) ~/ 255;
+        buf[x] = v;
+      }
+    } else {
+      for (var x = 0, o = base, d = 0; x < w; x++, o += 4, d += 3) {
+        final al = p[o + 3];
+        if (al == 255) {
+          buf[d] = p[o];
+          buf[d + 1] = p[o + 1];
+          buf[d + 2] = p[o + 2];
+        } else {
+          final white = 255 * (255 - al);
+          buf[d] = (p[o] * al + white) ~/ 255;
+          buf[d + 1] = (p[o + 1] * al + white) ~/ 255;
+          buf[d + 2] = (p[o + 2] * al + white) ~/ 255;
+        }
       }
     }
+    _cacheRow[slot] = j;
+    _cacheCh[slot] = ch;
+    return buf;
   }
 }
 
@@ -188,7 +223,7 @@ const List<int> bayer8 = [
 /// Ordered-dither threshold in 0..255 (exclusive upper) for pixel (x, y),
 /// shifted by [phase] so different ink channels do not line up.
 int bayerThreshold(int x, int y, [int phase = 0]) =>
-    ((bayer8[(((y + phase * 3) & 7) << 3) | ((x + phase * 5) & 7)] * 4) + 2);
+    (bayer8[(((y + phase * 3) & 7) << 3) | ((x + phase * 5) & 7)] * 4) + 2;
 
 /// Simple tone curve lookup: darkness in [-1, 1] (positive = darker).
 Uint8List toneLut(double darkness, {double gamma = 1.0}) {

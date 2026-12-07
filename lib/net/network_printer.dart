@@ -1,3 +1,5 @@
+import '../printer/ipp.dart';
+
 /// A printer (and possibly scanner) reachable over the network.
 class NetworkPrinter {
   NetworkPrinter({
@@ -97,27 +99,40 @@ class NetworkPrinter {
     bool? direct,
     bool? manual,
     DateTime? lastSeen,
-  }) =>
-      NetworkPrinter(
-        host: host ?? this.host,
-        name: name ?? this.name,
-        model: model ?? this.model,
-        ippPort: ippPort ?? this.ippPort,
-        ippPath: ippPath ?? this.ippPath,
-        ippTls: ippTls ?? this.ippTls,
-        rawPort: rawPort ?? this.rawPort,
-        esclPort: esclPort ?? this.esclPort,
-        esclPath: esclPath ?? this.esclPath,
-        esclTls: esclTls ?? this.esclTls,
-        uuid: uuid ?? this.uuid,
-        formats: formats ?? this.formats,
-        color: color ?? this.color,
-        duplex: duplex ?? this.duplex,
-        location: location ?? this.location,
-        direct: direct ?? this.direct,
-        manual: manual ?? this.manual,
-        lastSeen: lastSeen ?? this.lastSeen,
-      );
+  }) => NetworkPrinter(
+    host: host ?? this.host,
+    name: name ?? this.name,
+    model: model ?? this.model,
+    ippPort: ippPort ?? this.ippPort,
+    ippPath: ippPath ?? this.ippPath,
+    ippTls: ippTls ?? this.ippTls,
+    rawPort: rawPort ?? this.rawPort,
+    esclPort: esclPort ?? this.esclPort,
+    esclPath: esclPath ?? this.esclPath,
+    esclTls: esclTls ?? this.esclTls,
+    uuid: uuid ?? this.uuid,
+    formats: formats ?? this.formats,
+    color: color ?? this.color,
+    duplex: duplex ?? this.duplex,
+    location: location ?? this.location,
+    direct: direct ?? this.direct,
+    manual: manual ?? this.manual,
+    lastSeen: lastSeen ?? this.lastSeen,
+  );
+
+  /// Adds what the printer reported about itself over IPP.
+  NetworkPrinter withIpp(IppPrinterInfo info, {String? ippPath}) => copyWith(
+    ippPath: ippPath,
+    model: info.makeModel != 'IPP printer' ? info.makeModel : null,
+    uuid: uuid ?? info.uuid?.replaceFirst('urn:uuid:', ''),
+    formats: {...formats, ...info.formats}.toList(),
+    color: info.colorSupported,
+    duplex: info.duplexSupported,
+    location: location ?? info.location,
+  );
+
+  /// The same printer without IPP (it only answered on the raw port).
+  NetworkPrinter withoutIpp() => NetworkPrinter.fromJson(toJson()..remove('ippPort'));
 
   /// Combines what two discoveries of the same device found.
   NetworkPrinter merge(NetworkPrinter o) {
@@ -147,46 +162,46 @@ class NetworkPrinter {
   }
 
   Map<String, dynamic> toJson() => {
-        'host': host,
-        'name': name,
-        if (model != null) 'model': model,
-        if (ippPort != null) 'ippPort': ippPort,
-        'ippPath': ippPath,
-        'ippTls': ippTls,
-        if (rawPort != null) 'rawPort': rawPort,
-        if (esclPort != null) 'esclPort': esclPort,
-        'esclPath': esclPath,
-        'esclTls': esclTls,
-        if (uuid != null) 'uuid': uuid,
-        'formats': formats,
-        if (color != null) 'color': color,
-        if (duplex != null) 'duplex': duplex,
-        if (location != null) 'location': location,
-        'direct': direct,
-        'manual': manual,
-        if (lastSeen != null) 'lastSeen': lastSeen!.toIso8601String(),
-      };
+    'host': host,
+    'name': name,
+    if (model != null) 'model': model,
+    if (ippPort != null) 'ippPort': ippPort,
+    'ippPath': ippPath,
+    'ippTls': ippTls,
+    if (rawPort != null) 'rawPort': rawPort,
+    if (esclPort != null) 'esclPort': esclPort,
+    'esclPath': esclPath,
+    'esclTls': esclTls,
+    if (uuid != null) 'uuid': uuid,
+    'formats': formats,
+    if (color != null) 'color': color,
+    if (duplex != null) 'duplex': duplex,
+    if (location != null) 'location': location,
+    'direct': direct,
+    'manual': manual,
+    if (lastSeen != null) 'lastSeen': lastSeen!.toIso8601String(),
+  };
 
   factory NetworkPrinter.fromJson(Map<String, dynamic> j) => NetworkPrinter(
-        host: j['host'] as String,
-        name: j['name'] as String? ?? j['host'] as String,
-        model: j['model'] as String?,
-        ippPort: (j['ippPort'] as num?)?.toInt(),
-        ippPath: j['ippPath'] as String? ?? '/ipp/print',
-        ippTls: j['ippTls'] == true,
-        rawPort: (j['rawPort'] as num?)?.toInt(),
-        esclPort: (j['esclPort'] as num?)?.toInt(),
-        esclPath: j['esclPath'] as String? ?? '/eSCL',
-        esclTls: j['esclTls'] == true,
-        uuid: j['uuid'] as String?,
-        formats: (j['formats'] as List?)?.cast<String>() ?? const [],
-        color: j['color'] as bool?,
-        duplex: j['duplex'] as bool?,
-        location: j['location'] as String?,
-        direct: j['direct'] == true,
-        manual: j['manual'] == true,
-        lastSeen: DateTime.tryParse(j['lastSeen'] as String? ?? ''),
-      );
+    host: j['host'] as String,
+    name: j['name'] as String? ?? j['host'] as String,
+    model: j['model'] as String?,
+    ippPort: (j['ippPort'] as num?)?.toInt(),
+    ippPath: j['ippPath'] as String? ?? '/ipp/print',
+    ippTls: j['ippTls'] == true,
+    rawPort: (j['rawPort'] as num?)?.toInt(),
+    esclPort: (j['esclPort'] as num?)?.toInt(),
+    esclPath: j['esclPath'] as String? ?? '/eSCL',
+    esclTls: j['esclTls'] == true,
+    uuid: j['uuid'] as String?,
+    formats: (j['formats'] as List?)?.cast<String>() ?? const [],
+    color: j['color'] as bool?,
+    duplex: j['duplex'] as bool?,
+    location: j['location'] as String?,
+    direct: j['direct'] == true,
+    manual: j['manual'] == true,
+    lastSeen: DateTime.tryParse(j['lastSeen'] as String? ?? ''),
+  );
 
   /// Builds a printer from one DNS-SD service record.
   ///
@@ -207,7 +222,11 @@ class NetworkPrinter {
       return p.startsWith('/') ? p : '/$p';
     }
 
-    bool? flag(String k) => switch (txt[k]?.toUpperCase()) { 'T' || 'TRUE' || '1' => true, 'F' || 'FALSE' || '0' => false, _ => null };
+    bool? flag(String k) => switch (txt[k]?.toUpperCase()) {
+      'T' || 'TRUE' || '1' => true,
+      'F' || 'FALSE' || '0' => false,
+      _ => null,
+    };
     final pdl = (txt['pdl'] ?? '').split(',').map((s) => s.trim().toLowerCase()).where((s) => s.isNotEmpty).toList();
     final model = txt['ty'] ?? txt['product']?.replaceAll(RegExp(r'^\(|\)$'), '');
     final uuid = txt['uuid'];
@@ -224,10 +243,14 @@ class NetworkPrinter {
       direct: instance.toUpperCase().startsWith('DIRECT-'),
       lastSeen: DateTime.now(),
     );
-    if (t.startsWith('_ipps.')) return base.copyWith(ippPort: port, ippTls: true, ippPath: path(txt['rp'], '/ipp/print'));
+    if (t.startsWith('_ipps.')) {
+      return base.copyWith(ippPort: port, ippTls: true, ippPath: path(txt['rp'], '/ipp/print'));
+    }
     if (t.startsWith('_ipp.')) return base.copyWith(ippPort: port, ippPath: path(txt['rp'], '/ipp/print'));
     if (t.startsWith('_pdl-datastream.')) return base.copyWith(rawPort: port);
-    if (t.startsWith('_uscans.')) return base.copyWith(esclPort: port, esclTls: true, esclPath: path(txt['rs'], '/eSCL'));
+    if (t.startsWith('_uscans.')) {
+      return base.copyWith(esclPort: port, esclTls: true, esclPath: path(txt['rs'], '/eSCL'));
+    }
     if (t.startsWith('_uscan.')) return base.copyWith(esclPort: port, esclPath: path(txt['rs'], '/eSCL'));
     return null;
   }

@@ -21,9 +21,9 @@ class ZjsDriver extends PrinterDriver {
   bool get supportsColor => false;
 
   ZjsWriter _writer(JobConfig c) => ZjsWriter(
-        ZjsJobOptions(paper: c.paper, tonerSave: c.tonerSave, density: c.density),
-        timestamp: c.timestamp,
-      );
+    ZjsJobOptions(paper: c.paper, tonerSave: c.tonerSave, density: c.density),
+    timestamp: c.timestamp,
+  );
 
   @override
   Uint8List beginJob(JobConfig c) => (_writer(c)..beginDocument()).takeBytes();

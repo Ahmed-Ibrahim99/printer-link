@@ -57,14 +57,23 @@ void main() {
 
     test('raw, eSCL and Wi-Fi Direct records; merging prefers plain IPP', () {
       final raw = NetworkPrinter.fromService(
-          type: '_pdl-datastream._tcp', instance: 'Brother HL-L2350DW', host: '10.0.0.7', port: 9100,
-          txt: {'pdl': 'application/vnd.hp-PCL'})!;
+        type: '_pdl-datastream._tcp',
+        instance: 'Brother HL-L2350DW',
+        host: '10.0.0.7',
+        port: 9100,
+        txt: {'pdl': 'application/vnd.hp-PCL'},
+      )!;
       expect(raw.rawPort, 9100);
       expect(raw.hasIpp, isFalse);
       expect(raw.protocolLabel, 'RAW 9100');
 
       final scan = NetworkPrinter.fromService(
-          type: '_uscan._tcp', instance: 'Canon G3010', host: '10.0.0.8', port: 80, txt: {'rs': 'eSCL'})!;
+        type: '_uscan._tcp',
+        instance: 'Canon G3010',
+        host: '10.0.0.8',
+        port: 80,
+        txt: {'rs': 'eSCL'},
+      )!;
       expect(scan.esclPort, 80);
       expect(scan.esclPath, '/eSCL');
 
@@ -75,15 +84,29 @@ void main() {
       expect(m.ippTls, isFalse);
       expect(m.esclPort, 80);
 
-      final direct = NetworkPrinter.fromService(type: '_ipp._tcp', instance: 'DIRECT-6A-HP DeskJet 2700', host: '192.168.223.1', port: 631)!;
+      final direct = NetworkPrinter.fromService(
+        type: '_ipp._tcp',
+        instance: 'DIRECT-6A-HP DeskJet 2700',
+        host: '192.168.223.1',
+        port: 631,
+      )!;
       expect(direct.direct, isTrue);
       expect(NetworkPrinter.fromService(type: '_http._tcp', instance: 'x', host: 'h', port: 80), isNull);
     });
 
     test('JSON round trip', () {
       final p = NetworkPrinter(
-          host: '10.0.4.20', name: 'Office printer', ippPort: 631, rawPort: 9100, esclPort: 80, manual: true,
-          formats: const ['image/urf'], color: false, duplex: true, uuid: 'abc');
+        host: '10.0.4.20',
+        name: 'Office printer',
+        ippPort: 631,
+        rawPort: 9100,
+        esclPort: 80,
+        manual: true,
+        formats: const ['image/urf'],
+        color: false,
+        duplex: true,
+        uuid: 'abc',
+      );
       final q = NetworkPrinter.fromJson(p.toJson());
       expect(q.toJson(), p.toJson());
       expect(q.id, 'uuid:abc');
@@ -133,11 +156,8 @@ void main() {
   });
 
   group('Wi-Fi printing end to end', () {
-    PrinterController controller({NetworkPrinter? fallback, MemoryPrinterApi? api}) => PrinterController(
-          api ?? MemoryPrinterApi(),
-          netPlatform: FakeNetPlatform(),
-          defaultNetwork: () => fallback,
-        );
+    PrinterController controller({NetworkPrinter? fallback, MemoryPrinterApi? api}) =>
+        PrinterController(api ?? MemoryPrinterApi(), netPlatform: FakeNetPlatform(), defaultNetwork: () => fallback);
 
     Future<PrintJob> printTestPage(PrinterController p, {PrintSettings s = const PrintSettings()}) async {
       final job = PrintJob(
@@ -178,8 +198,11 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('AirPrint-only printer gets Apple raster (URF) with the page count', () async {
-      final server = await FakeIppPrinter(formats: ['image/urf', 'image/jpeg'], urf: ['W8', 'SRGB24', 'RS300-600'], duplex: false)
-          .start();
+      final server = await FakeIppPrinter(
+        formats: ['image/urf', 'image/jpeg'],
+        urf: ['W8', 'SRGB24', 'RS300-600'],
+        duplex: false,
+      ).start();
       final p = controller();
       expect(await p.connectNetwork(NetworkPrinter(host: '127.0.0.1', name: 'AirPrint', ippPort: server.port)), isTrue);
       expect(p.ipp!.bestFormat, 'image/urf');
@@ -199,7 +222,11 @@ void main() {
       final raw = await FakeRawPrinter().start();
       final p = controller();
       final np = NetworkPrinter(
-          host: '127.0.0.1', name: 'Brother HL-L2350DW', rawPort: raw.port, formats: const ['application/vnd.hp-pcl']);
+        host: '127.0.0.1',
+        name: 'Brother HL-L2350DW',
+        rawPort: raw.port,
+        formats: const ['application/vnd.hp-pcl'],
+      );
       expect(await p.connectNetwork(np), isTrue, reason: p.error);
       expect(p.driver.id, 'pcl');
       final job = await printTestPage(p, s: const PrintSettings(halftone: HalftoneMode.document));
@@ -228,7 +255,10 @@ void main() {
     test('saved Wi-Fi printer is used without USB; a USB printer takes over', () async {
       final server = await FakeIppPrinter().start();
       final api = MemoryPrinterApi();
-      final p = controller(api: api, fallback: NetworkPrinter(host: '127.0.0.1', name: 'Office', ippPort: server.port));
+      final p = controller(
+        api: api,
+        fallback: NetworkPrinter(host: '127.0.0.1', name: 'Office', ippPort: server.port),
+      );
       await p.start();
       expect(p.isNetwork, isTrue);
       expect(p.isReady, isTrue);
@@ -248,7 +278,9 @@ void main() {
       final server = await FakeIppPrinter().start();
       final scanner = await FakeEsclScanner().start();
       final p = controller();
-      await p.connectNetwork(NetworkPrinter(host: '127.0.0.1', name: 'MFP', ippPort: server.port, esclPort: scanner.port));
+      await p.connectNetwork(
+        NetworkPrinter(host: '127.0.0.1', name: 'MFP', ippPort: server.port, esclPort: scanner.port),
+      );
       expect(p.canScan, isTrue);
       expect(p.canScanPixma, isFalse);
       final caps = await p.escl!.scanner().capabilities();
@@ -304,7 +336,12 @@ void main() {
       final caps = await sc.capabilities();
       final stages = <String>[];
       final pages = await sc.scan(
-          caps: caps, source: ScanSource.feeder, duplex: true, color: true, onProgress: (_, s) => stages.add(s));
+        caps: caps,
+        source: ScanSource.feeder,
+        duplex: true,
+        color: true,
+        onProgress: (_, s) => stages.add(s),
+      );
       expect(pages, hasLength(3));
       expect(server.settings.last, contains('<scan:Duplex>true</scan:Duplex>'));
       expect(server.settings.last, contains('<scan:ColorMode>RGB24</scan:ColorMode>'));
@@ -318,8 +355,9 @@ void main() {
       final sc = EsclScanner(t, sleep: (_) async {});
       final caps = await sc.capabilities();
       await expectLater(
-          sc.scan(caps: caps, source: ScanSource.feeder),
-          throwsA(isA<ScanException>().having((e) => e.message, 'message', contains('Feeder is empty'))));
+        sc.scan(caps: caps, source: ScanSource.feeder),
+        throwsA(isA<ScanException>().having((e) => e.message, 'message', contains('Feeder is empty'))),
+      );
     });
   });
 
@@ -327,12 +365,24 @@ void main() {
     test('DNS-SD records for one device merge into one printer with its scanner and model', () async {
       final server = await FakeIppPrinter().start();
       final scanner = await FakeEsclScanner().start();
-      final platform = FakeNetPlatform(records: [
-        ServiceRecord(type: '_ipp._tcp', instance: 'HP OfficeJet Pro 8020 [A1B2C3]', host: '127.0.0.1', port: server.port,
-            txt: {'rp': 'ipp/print', 'pdl': 'image/pwg-raster'}),
-        ServiceRecord(type: '_uscan._tcp', instance: 'HP OfficeJet Pro 8020 [A1B2C3]', host: '127.0.0.1', port: scanner.port,
-            txt: {'rs': 'eSCL'}),
-      ]);
+      final platform = FakeNetPlatform(
+        records: [
+          ServiceRecord(
+            type: '_ipp._tcp',
+            instance: 'HP OfficeJet Pro 8020 [A1B2C3]',
+            host: '127.0.0.1',
+            port: server.port,
+            txt: {'rp': 'ipp/print', 'pdl': 'image/pwg-raster'},
+          ),
+          ServiceRecord(
+            type: '_uscan._tcp',
+            instance: 'HP OfficeJet Pro 8020 [A1B2C3]',
+            host: '127.0.0.1',
+            port: scanner.port,
+            txt: {'rs': 'eSCL'},
+          ),
+        ],
+      );
       final d = PrinterDiscovery(platform, subnetProbe: false);
       final lists = await d.search(duration: const Duration(seconds: 4)).toList();
       final last = lists.last;
@@ -359,8 +409,12 @@ void main() {
   test('HTTP over IPP-USB writes a proper request and parses headers', () async {
     final api = _HttpUsbApi();
     final t = UsbHttpTransport(api);
-    final r = await t.request('POST', '/eSCL/ScanJobs',
-        headers: const {'Content-Type': 'text/xml'}, body: [Uint8List.fromList('<x/>'.codeUnits)]);
+    final r = await t.request(
+      'POST',
+      '/eSCL/ScanJobs',
+      headers: const {'Content-Type': 'text/xml'},
+      body: [Uint8List.fromList('<x/>'.codeUnits)],
+    );
     final sent = String.fromCharCodes(api.received.toBytes());
     expect(sent, startsWith('POST /eSCL/ScanJobs HTTP/1.1\r\nHost: localhost\r\n'));
     expect(sent, contains('Content-Length: 4\r\n'));
@@ -382,4 +436,3 @@ class _HttpUsbApi extends MemoryPrinterApi {
   Future<(int, Uint8List, String)> readHttpResponse({int timeoutMs = 60000}) async =>
       (201, Uint8List(0), 'HTTP/1.1 201 Created\r\nLocation: /eSCL/ScanJobs/7\r\nContent-Length: 0');
 }
-

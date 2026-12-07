@@ -9,21 +9,15 @@ import '../printer/zjs_writer.dart';
 import '../ui/theme.dart' show AppearanceMode;
 
 class RecentJob {
-  RecentJob({
-    required this.title,
-    required this.kind,
-    required this.pages,
-    required this.time,
-    required this.ok,
-  });
+  RecentJob({required this.title, required this.kind, required this.pages, required this.time, required this.ok});
 
   factory RecentJob.fromJson(Map<String, dynamic> j) => RecentJob(
-        title: j['title'] as String? ?? 'Print job',
-        kind: SourceKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => SourceKind.pdf),
-        pages: (j['pages'] as num?)?.toInt() ?? 1,
-        time: DateTime.tryParse(j['time'] as String? ?? '') ?? DateTime.now(),
-        ok: j['ok'] != false,
-      );
+    title: j['title'] as String? ?? 'Print job',
+    kind: SourceKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => SourceKind.pdf),
+    pages: (j['pages'] as num?)?.toInt() ?? 1,
+    time: DateTime.tryParse(j['time'] as String? ?? '') ?? DateTime.now(),
+    ok: j['ok'] != false,
+  );
 
   final String title;
   final SourceKind kind;
@@ -31,8 +25,13 @@ class RecentJob {
   final DateTime time;
   final bool ok;
 
-  Map<String, dynamic> toJson() =>
-      {'title': title, 'kind': kind.name, 'pages': pages, 'time': time.toIso8601String(), 'ok': ok};
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'kind': kind.name,
+    'pages': pages,
+    'time': time.toIso8601String(),
+    'ok': ok,
+  };
 }
 
 /// Persistent defaults and job history.
@@ -149,14 +148,17 @@ class AppStore extends ChangeNotifier {
     await _prefs.setBool('color', value);
     notifyListeners();
   }
+
   List<RecentJob> recent = [];
 
   void _load() {
     paper = PaperSize.byName(_prefs.getString('paper'));
     tonerSave = _prefs.getBool('tonerSave') ?? false;
     density = (_prefs.getInt('density') ?? 3).clamp(1, 5);
-    appearance = AppearanceMode.values
-        .firstWhere((m) => m.name == _prefs.getString('appearance'), orElse: () => AppearanceMode.system);
+    appearance = AppearanceMode.values.firstWhere(
+      (m) => m.name == _prefs.getString('appearance'),
+      orElse: () => AppearanceMode.system,
+    );
     color = _prefs.getBool('color') ?? true;
     lastPrinterName = _prefs.getString('lastPrinterName');
     lastDriverName = _prefs.getString('lastDriverName');
@@ -169,7 +171,9 @@ class AppStore extends ChangeNotifier {
     try {
       final saved = _prefs.getString('savedPrinters');
       if (saved != null) {
-        savedPrinters = (jsonDecode(saved) as List).map((e) => NetworkPrinter.fromJson(e as Map<String, dynamic>)).toList();
+        savedPrinters = (jsonDecode(saved) as List)
+            .map((e) => NetworkPrinter.fromJson(e as Map<String, dynamic>))
+            .toList();
       }
     } catch (_) {
       savedPrinters = [];

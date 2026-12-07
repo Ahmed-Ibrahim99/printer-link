@@ -12,31 +12,30 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:printlink/data/app_store.dart';
 import 'package:printlink/main.dart';
+import 'package:printlink/net/discovery.dart';
+import 'package:printlink/net/network_printer.dart';
 import 'package:printlink/print/page_encoder.dart';
 import 'package:printlink/print/print_job.dart';
 import 'package:printlink/print/print_settings.dart';
 import 'package:printlink/print/print_source.dart';
 import 'package:printlink/printer/printer_controller.dart';
+import 'package:printlink/printer/usb_printer.dart';
+import 'package:printlink/ui/add_ip_screen.dart';
+import 'package:printlink/ui/add_printer_screen.dart';
 import 'package:printlink/ui/connect_screen.dart';
 import 'package:printlink/ui/help_screen.dart';
 import 'package:printlink/ui/note_screen.dart';
 import 'package:printlink/ui/preview_screen.dart';
 import 'package:printlink/ui/printer_screen.dart';
+import 'package:printlink/ui/printers_screen.dart';
 import 'package:printlink/ui/printing_screen.dart';
 import 'package:printlink/ui/scan_screen.dart';
-import 'package:printlink/printer/usb_printer.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:printlink/net/discovery.dart';
-import 'package:printlink/net/network_printer.dart';
-import 'package:printlink/ui/add_ip_screen.dart';
-import 'package:printlink/ui/add_printer_screen.dart';
-import 'package:printlink/ui/printers_screen.dart';
 import 'package:printlink/ui/wifi_direct_screen.dart';
 import 'package:printlink/ui/wifi_printers_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_network.dart';
 import 'support/memory_printer.dart';
@@ -80,18 +79,24 @@ void main() {
     SharedPreferences.setMockInitialValues(dark ? {'appearance': 'dark'} : {});
     final store = await AppStore.open();
     if (history) {
-      await store.addRecent(RecentJob(
+      await store.addRecent(
+        RecentJob(
           title: 'Family photo.jpg',
           kind: SourceKind.photo,
           pages: 1,
           time: DateTime.now().subtract(const Duration(days: 1)),
-          ok: true));
-      await store.addRecent(RecentJob(
+          ok: true,
+        ),
+      );
+      await store.addRecent(
+        RecentJob(
           title: 'Invoice_March.pdf',
           kind: SourceKind.pdf,
           pages: 3,
           time: DateTime.now().subtract(const Duration(minutes: 2)),
-          ok: true));
+          ok: true,
+        ),
+      );
     }
     final printer = PrinterController(api);
     await printer.start();
@@ -102,7 +107,12 @@ void main() {
     t.view.physicalSize = Size(360 * 3, height * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(RepaintBoundary(key: boundary, child: PrintLinkApp(printer: p, store: s, googleFonts: false)));
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: PrintLinkApp(printer: p, store: s, googleFonts: false),
+      ),
+    );
     await t.pump(const Duration(milliseconds: 100));
   }
 
@@ -154,9 +164,10 @@ void main() {
     final (p, s) = await t.runAsync(() => setup(api)) as (PrinterController, AppStore);
     await pump(t, p, s, height: 1100);
     final note = TextNoteSource(
-        noteTitle: 'Shopping list',
-        body: List.generate(70, (i) => '• Item ${i + 1}: milk, eggs, printer paper (A4, 80 g)').join('\n'),
-        fontFamily: 'Roboto');
+      noteTitle: 'Shopping list',
+      body: List.generate(70, (i) => '• Item ${i + 1}: milk, eggs, printer paper (A4, 80 g)').join('\n'),
+      fontFamily: 'Roboto',
+    );
     push(t, PreviewScreen(source: note));
     await settle(t);
     // let the page previews render
@@ -173,10 +184,11 @@ void main() {
     final (p, s) = await t.runAsync(() => setup(api)) as (PrinterController, AppStore);
     await pump(t, p, s);
     final job = PrintJob(
-        source: TestPageSource(printerName: 'HP LaserJet P1102'),
-        settings: const PrintSettings(copies: 3),
-        printer: p,
-        encoder: (r) async => encodePageSync(r));
+      source: TestPageSource(printerName: 'HP LaserJet P1102'),
+      settings: const PrintSettings(copies: 3),
+      printer: p,
+      encoder: (r) async => encodePageSync(r),
+    );
     push(t, PrintingScreen(job: job));
     await settle(t);
     for (var i = 0; i < 30 && api.calls <= 2; i++) {
@@ -196,10 +208,11 @@ void main() {
     final (p, s) = await t.runAsync(() => setup(api)) as (PrinterController, AppStore);
     await pump(t, p, s);
     final job = PrintJob(
-        source: TestPageSource(printerName: 'HP LaserJet P1102'),
-        settings: const PrintSettings(),
-        printer: p,
-        encoder: (r) async => encodePageSync(r));
+      source: TestPageSource(printerName: 'HP LaserJet P1102'),
+      settings: const PrintSettings(),
+      printer: p,
+      encoder: (r) async => encodePageSync(r),
+    );
     push(t, PrintingScreen(job: job));
     for (var i = 0; i < 40 && !job.isFinished; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
@@ -217,8 +230,10 @@ void main() {
     push(t, const NoteScreen());
     await settle(t);
     await t.enterText(find.byType(TextField).at(0), 'Shopping list');
-    await t.enterText(find.byType(TextField).at(1),
-        '• Milk and eggs\n• Printer paper (A4, 80 g)\n• Batteries AA\n• Call the plumber at 5 pm\n\nRemember: pick up the kids at 3:30.');
+    await t.enterText(
+      find.byType(TextField).at(1),
+      '• Milk and eggs\n• Printer paper (A4, 80 g)\n• Batteries AA\n• Call the plumber at 5 pm\n\nRemember: pick up the kids at 3:30.',
+    );
     FocusManager.instance.primaryFocus?.unfocus();
     await settle(t);
     await shot(t, '06_note');
@@ -253,18 +268,22 @@ void main() {
     p.dispose();
   });
 
-  MemoryPrinterApi canonApi() => MemoryPrinterApi(devices: [
-        UsbDeviceInfo(
-            name: '/dev/bus/usb/001/007',
-            vendorId: 0x04a9,
-            productId: 0x172b,
-            manufacturer: 'Canon',
-            product: 'MP140 series',
-            hasPermission: true,
-            isPrinter: true,
-            hasMassStorage: false,
-            hasScanner: true)
-      ], deviceId: 'MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:MP140 series;CLS:PRINTER;DES:Canon MP140 series;');
+  MemoryPrinterApi canonApi() => MemoryPrinterApi(
+    devices: [
+      UsbDeviceInfo(
+        name: '/dev/bus/usb/001/007',
+        vendorId: 0x04a9,
+        productId: 0x172b,
+        manufacturer: 'Canon',
+        product: 'MP140 series',
+        hasPermission: true,
+        isPrinter: true,
+        hasMassStorage: false,
+        hasScanner: true,
+      ),
+    ],
+    deviceId: 'MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:MP140 series;CLS:PRINTER;DES:Canon MP140 series;',
+  );
 
   testWidgets('11 scan screen', (t) async {
     final (p, s) = await t.runAsync(() => setup(canonApi())) as (PrinterController, AppStore);
@@ -318,17 +337,47 @@ void main() {
   }
 
   final office = NetworkPrinter(
-      host: '192.168.1.34', name: 'HP OfficeJet Pro 8020 [A1B2C3]', model: 'HP OfficeJet Pro 8020 series',
-      ippPort: 631, esclPort: 80, formats: const ['image/pwg-raster'], color: true, duplex: true);
+    host: '192.168.1.34',
+    name: 'HP OfficeJet Pro 8020 [A1B2C3]',
+    model: 'HP OfficeJet Pro 8020 series',
+    ippPort: 631,
+    esclPort: 80,
+    formats: const ['image/pwg-raster'],
+    color: true,
+    duplex: true,
+  );
   final canonG = NetworkPrinter(
-      host: '192.168.1.51', name: 'Canon G3010 series', ippPort: 631, esclPort: 80, formats: const ['image/urf'], color: true);
+    host: '192.168.1.51',
+    name: 'Canon G3010 series',
+    ippPort: 631,
+    esclPort: 80,
+    formats: const ['image/urf'],
+    color: true,
+  );
   final epson = NetworkPrinter(
-      host: '192.168.1.60', name: 'EPSON L3250 Series', ippPort: 631, esclPort: 443, esclTls: true,
-      formats: const ['image/pwg-raster'], color: true);
+    host: '192.168.1.60',
+    name: 'EPSON L3250 Series',
+    ippPort: 631,
+    esclPort: 443,
+    esclTls: true,
+    formats: const ['image/pwg-raster'],
+    color: true,
+  );
   final brother = NetworkPrinter(
-      host: '192.168.1.72', name: 'Brother HL-L2350DW', ippPort: 631, rawPort: 9100, color: false, duplex: true);
+    host: '192.168.1.72',
+    name: 'Brother HL-L2350DW',
+    ippPort: 631,
+    rawPort: 9100,
+    color: false,
+    duplex: true,
+  );
   final direct = NetworkPrinter(
-      host: '192.168.223.1', name: 'DIRECT-6A-HP DeskJet 2700', ippPort: 631, direct: true, color: true);
+    host: '192.168.223.1',
+    name: 'DIRECT-6A-HP DeskJet 2700',
+    ippPort: 631,
+    direct: true,
+    color: true,
+  );
 
   testWidgets('14 add printer', (t) async {
     final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
@@ -404,8 +453,16 @@ void main() {
   });
 
   testWidgets('20 printers list', (t) async {
-    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform(), saved: [office, canonG, brother.copyWith(name: 'Office printer (Brother)', manual: true)]))
-        as (PrinterController, AppStore);
+    final (p, s) = await t.runAsync(
+      () => setupNet(
+        FakeNetPlatform(),
+        saved: [
+          office,
+          canonG,
+          brother.copyWith(name: 'Office printer (Brother)', manual: true),
+        ],
+      ),
+    ) as (PrinterController, AppStore);
     await pump(t, p, s, height: 900);
     push(t, const PrintersScreen());
     await settle(t);
@@ -416,11 +473,20 @@ void main() {
 
   testWidgets('21 home, details and scan with a Wi-Fi printer', (t) async {
     HttpOverrides.global = null;
-    final ipp = await t.runAsync(() => FakeIppPrinter(reasons: ['marker-supply-low-warning']).start()) as FakeIppPrinter;
+    final ipp =
+        await t.runAsync(() => FakeIppPrinter(reasons: ['marker-supply-low-warning']).start()) as FakeIppPrinter;
     final escl = await t.runAsync(() => FakeEsclScanner().start()) as FakeEsclScanner;
     final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
-    await t.runAsync(() => p.connectNetwork(NetworkPrinter(
-        host: '127.0.0.1', name: 'HP OfficeJet Pro 8020 [A1B2C3]', ippPort: ipp.port, esclPort: escl.port)));
+    await t.runAsync(
+      () => p.connectNetwork(
+        NetworkPrinter(
+          host: '127.0.0.1',
+          name: 'HP OfficeJet Pro 8020 [A1B2C3]',
+          ippPort: ipp.port,
+          esclPort: escl.port,
+        ),
+      ),
+    );
     expect(p.isReady, isTrue, reason: p.error);
     await pump(t, p, s, height: 920);
     await shot(t, '21_home_wifi');

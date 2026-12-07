@@ -17,8 +17,7 @@ abstract class PrintSource {
   String get title;
   SourceKind get kind;
   int get pageCount;
-  HalftoneMode get defaultHalftone =>
-      kind == SourceKind.photo ? HalftoneMode.photo : HalftoneMode.document;
+  HalftoneMode get defaultHalftone => kind == SourceKind.photo ? HalftoneMode.photo : HalftoneMode.document;
 
   /// Intrinsic size (any unit) of page [index]; only the aspect ratio is used.
   /// Vector sources that lay themselves out on the paper return null.
@@ -40,14 +39,12 @@ class ImageFileSource extends PrintSource {
   ImageFileSource._(this.files, this._sizes, this.kind, this.title);
 
   /// Opens image files; each image becomes one page.
-  static Future<ImageFileSource> open(List<File> files,
-      {SourceKind kind = SourceKind.photo, String? title}) async {
+  static Future<ImageFileSource> open(List<File> files, {SourceKind kind = SourceKind.photo, String? title}) async {
     final sizes = <Size>[];
     for (final f in files) {
       sizes.add(await _orientedSize(await f.readAsBytes()));
     }
-    final t = title ??
-        (files.length == 1 ? files.first.uri.pathSegments.last : '${files.length} photos');
+    final t = title ?? (files.length == 1 ? files.first.uri.pathSegments.last : '${files.length} photos');
     return ImageFileSource._(files, sizes, kind, t);
   }
 
@@ -141,7 +138,12 @@ class PdfSource extends PrintSource {
         final codec = await ui.instantiateImageCodec(rendered.bytes);
         final frame = await codec.getNextFrame();
         paintImage(
-            canvas: canvas, rect: dst, image: frame.image, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+          canvas: canvas,
+          rect: dst,
+          image: frame.image,
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.medium,
+        );
         frame.image.dispose();
         codec.dispose();
       } finally {
@@ -198,25 +200,29 @@ class TextNoteSource extends PrintSource {
   double get _titlePt => large ? 26 : 20;
 
   TextStyle get _bodyStyle => TextStyle(
-      fontSize: _bodyPt * _ptToMm * layoutPxPerMm,
-      height: 1.4,
-      color: const Color(0xFF000000),
-      fontFamily: fontFamily);
+    fontSize: _bodyPt * _ptToMm * layoutPxPerMm,
+    height: 1.4,
+    color: const Color(0xFF000000),
+    fontFamily: fontFamily,
+  );
 
   TextStyle get _titleStyle => TextStyle(
-      fontSize: _titlePt * _ptToMm * layoutPxPerMm,
-      height: 1.25,
-      fontWeight: boldTitle ? FontWeight.w800 : FontWeight.w500,
-      color: const Color(0xFF000000),
-      fontFamily: fontFamily);
+    fontSize: _titlePt * _ptToMm * layoutPxPerMm,
+    height: 1.25,
+    fontWeight: boldTitle ? FontWeight.w800 : FontWeight.w500,
+    color: const Color(0xFF000000),
+    fontFamily: fontFamily,
+  );
 
-  TextPainter _titlePainter(double width) =>
-      TextPainter(text: TextSpan(text: title, style: _titleStyle), textDirection: TextDirection.ltr)
-        ..layout(maxWidth: width);
+  TextPainter _titlePainter(double width) => TextPainter(
+    text: TextSpan(text: title, style: _titleStyle),
+    textDirection: TextDirection.ltr,
+  )..layout(maxWidth: width);
 
-  TextPainter _bodyPainter(double width) =>
-      TextPainter(text: TextSpan(text: body, style: _bodyStyle), textDirection: TextDirection.ltr)
-        ..layout(maxWidth: width);
+  TextPainter _bodyPainter(double width) => TextPainter(
+    text: TextSpan(text: body, style: _bodyStyle),
+    textDirection: TextDirection.ltr,
+  )..layout(maxWidth: width);
 
   @override
   void prepare(PrintSettings settings) {
@@ -268,8 +274,10 @@ class TextNoteSource extends PrintSource {
       final tp = _titlePainter(box.width);
       tp.paint(canvas, Offset.zero);
       final ruleY = tp.height + 2.5 * layoutPxPerMm;
-      canvas.drawRect(Rect.fromLTWH(0, ruleY, box.width, 0.35 * layoutPxPerMm),
-          Paint()..color = const Color(0xFF000000));
+      canvas.drawRect(
+        Rect.fromLTWH(0, ruleY, box.width, 0.35 * layoutPxPerMm),
+        Paint()..color = const Color(0xFF000000),
+      );
       y = _titleBlock;
       tp.dispose();
     }
@@ -320,10 +328,12 @@ class TestPageSource extends PrintSource {
 
     void text(String t, double x, double y, double pt, {FontWeight weight = FontWeight.w400, double? maxW}) {
       final tp = TextPainter(
-          text: TextSpan(
-              text: t, style: TextStyle(fontSize: pt * 25.4 / 72 * s, fontWeight: weight, color: const Color(0xFF000000))),
-          textDirection: TextDirection.ltr)
-        ..layout(maxWidth: maxW ?? (w - x - 10 * s));
+        text: TextSpan(
+          text: t,
+          style: TextStyle(fontSize: pt * 25.4 / 72 * s, fontWeight: weight, color: const Color(0xFF000000)),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: maxW ?? (w - x - 10 * s));
       tp.paint(canvas, Offset(x, y));
       tp.dispose();
     }
@@ -343,7 +353,7 @@ class TestPageSource extends PrintSource {
     // grey ramp
     text('Grey levels', m, y, 10, weight: FontWeight.w700);
     y += 6 * s;
-    final steps = 11;
+    const steps = 11;
     final rampW = (w - 2 * m) / steps;
     for (var i = 0; i < steps; i++) {
       final v = (255 * i / (steps - 1)).round();

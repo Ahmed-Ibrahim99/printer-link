@@ -78,11 +78,13 @@ class PixmaScanner {
     final s = _stat(r);
     if (s == statusBusy && allowBusy) return r;
     if (s != statusOk) {
-      throw ScanException(s == statusBusy
-          ? 'The scanner is busy'
-          : s == statusFailed
-              ? 'The scanner refused the command'
-              : 'Unexpected scanner reply 0x${s.toRadixString(16)}');
+      throw ScanException(
+        s == statusBusy
+            ? 'The scanner is busy'
+            : s == statusFailed
+            ? 'The scanner refused the command'
+            : 'Unexpected scanner reply 0x${s.toRadixString(16)}',
+      );
     }
     if (dataIn > 0 && r.length == 8 + dataIn && checksumOk(Uint8List.sublistView(r, 8)) != 0) {
       throw const ScanException('Scanner reply checksum error');
@@ -117,7 +119,14 @@ class PixmaScanner {
   }
 
   /// scan_param payload (48 bytes without checksum = 47 + checksum).
-  static List<int> scanParamPayload({required int dpi, required int x, required int y, required int w, required int h, required bool color}) {
+  static List<int> scanParamPayload({
+    required int dpi,
+    required int x,
+    required int y,
+    required int w,
+    required int h,
+    required bool color,
+  }) {
     final p = Uint8List(0x2f);
     final bd = ByteData.sublistView(p);
     final xs = x % 32;
@@ -183,8 +192,10 @@ class PixmaScanner {
       gamma[3] = 0x04;
       gamma.setRange(4, 4 + 2048, gammaTable());
       await _exec(cmdGamma, payload: gamma);
-      await _exec(cmdScanParam,
-          payload: scanParamPayload(dpi: dpi, x: 0, y: 0, w: w, h: h, color: color));
+      await _exec(
+        cmdScanParam,
+        payload: scanParamPayload(dpi: dpi, x: 0, y: 0, w: w, h: h, color: color),
+      );
 
       // wait for warm-up / calibration
       onProgress?.call(0.04, 'Warming up the lamp');

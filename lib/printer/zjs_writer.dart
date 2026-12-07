@@ -44,8 +44,7 @@ enum PaperSize {
   a5('A5', 11, 148.0, 210.0, 3496, 4960),
   executive('Executive', 7, 184.15, 266.7, 4350, 6300);
 
-  const PaperSize(this.label, this.dmPaper, this.widthMm, this.heightMm,
-      this.widthDots600, this.heightDots600);
+  const PaperSize(this.label, this.dmPaper, this.widthMm, this.heightMm, this.widthDots600, this.heightDots600);
 
   final String label;
   final int dmPaper;
@@ -89,8 +88,7 @@ class ZjsJobOptions {
 ///   w.addPage(bitmap);   // repeat
 ///   final bytes = w.endDocument();
 class ZjsWriter {
-  ZjsWriter(this.options, {DateTime? timestamp})
-      : _timestamp = timestamp ?? DateTime.now();
+  ZjsWriter(this.options, {DateTime? timestamp}) : _timestamp = timestamp ?? DateTime.now();
 
   final ZjsJobOptions options;
   final DateTime _timestamp;
@@ -140,10 +138,7 @@ class ZjsWriter {
     _out.add(ascii.encode('JZJZ'));
 
     // simplex: DMCOLLATE=0, DMDUPLEX=1 (off)
-    _chunk(ZjType.startDoc, [
-      (ZjItem.dmCollate, 0),
-      (ZjItem.dmDuplex, 1),
-    ]);
+    _chunk(ZjType.startDoc, [(ZjItem.dmCollate, 0), (ZjItem.dmDuplex, 1)]);
   }
 
   /// Adds one page. The bitmap must be [MonoBitmap] whose [MonoBitmap.width]
@@ -153,8 +148,7 @@ class ZjsWriter {
     if (page.width % 128 != 0) {
       throw ArgumentError('Page width must be a multiple of 128 dots');
     }
-    addEncodedPage(JbigEncoder.encode(page.data, page.width, page.height),
-        realWidth: realWidth);
+    addEncodedPage(JbigEncoder.encode(page.data, page.width, page.height), realWidth: realWidth);
   }
 
   /// Adds a page from an already JBIG encoded BIE (20 byte BIH + data).

@@ -27,12 +27,12 @@ class PclDriver extends PrinterDriver {
   bool get supportsColor => false;
 
   static int paperCode(PaperSize p) => switch (p) {
-        PaperSize.letter => 2,
-        PaperSize.legal => 3,
-        PaperSize.a4 => 26,
-        PaperSize.a5 => 25,
-        PaperSize.executive => 1,
-      };
+    PaperSize.letter => 2,
+    PaperSize.legal => 3,
+    PaperSize.a4 => 26,
+    PaperSize.a5 => 25,
+    PaperSize.executive => 1,
+  };
 
   @override
   Uint8List beginJob(JobConfig c) {

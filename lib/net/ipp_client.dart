@@ -8,15 +8,13 @@ class IppHttpError implements Exception {
   IppHttpError(this.status);
   final int status;
   @override
-  String toString() => status == 426
-      ? 'The printer only accepts secure (IPPS) connections'
-      : 'Printer answered HTTP $status';
+  String toString() =>
+      status == 426 ? 'The printer only accepts secure (IPPS) connections' : 'Printer answered HTTP $status';
 }
 
 /// IPP over an [HttpTransport] (network or IPP-over-USB).
 class IppClient {
-  IppClient(this.http, {this.path = '/ipp/print', String? uri})
-      : uri = uri ?? 'ipp://${http.authority}$path';
+  IppClient(this.http, {this.path = '/ipp/print', String? uri}) : uri = uri ?? 'ipp://${http.authority}$path';
 
   final HttpTransport http;
   final String path;
@@ -56,8 +54,12 @@ class IppClient {
 
   /// Finds the IPP path a printer answers on. Returns the client and the
   /// printer's attributes, or null when nothing answers with IPP.
-  static Future<(IppClient, IppPrinterInfo)?> probe(HttpTransport http,
-      {String scheme = 'ipp', List<String> paths = commonPaths, Duration timeout = const Duration(seconds: 6)}) async {
+  static Future<(IppClient, IppPrinterInfo)?> probe(
+    HttpTransport http, {
+    String scheme = 'ipp',
+    List<String> paths = commonPaths,
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
     for (final p in paths) {
       final c = IppClient(http, path: p, uri: '$scheme://${http.authority}$p');
       try {

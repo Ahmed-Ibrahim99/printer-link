@@ -51,7 +51,11 @@ void main() {
     test('round trips random and repetitive data', () {
       final data = Uint8List.fromList([
         ...List.filled(300, 0),
-        1, 2, 3, 4, 5,
+        1,
+        2,
+        3,
+        4,
+        5,
         ...List.filled(3, 9),
         for (var i = 0; i < 400; i++) (i * 37) & 0xff,
         7,
@@ -74,16 +78,23 @@ void main() {
         DeviceFacts(deviceId: DeviceId.parse(id), vendorId: vid, hasIppUsb: ipp);
 
     test('HP P1102 -> ZjStream', () {
-      expect(detectDriver(f('MFG:Hewlett-Packard;MDL:HP LaserJet Professional P1102;CMD:ZJS,PJL;', vid: 0x03f0)), 'zjs');
+      expect(
+        detectDriver(f('MFG:Hewlett-Packard;MDL:HP LaserJet Professional P1102;CMD:ZJS,PJL;', vid: 0x03f0)),
+        'zjs',
+      );
     });
     test('Canon PIXMA MP140 -> Canon BJ', () {
-      expect(detectDriver(f('MFG:Canon;CMD:BJL,BJRaster3,BSCCe;SOJ:TXT01;MDL:MP140 series;CLS:PRINTER;', vid: 0x04a9)),
-          'canon_bj');
+      expect(
+        detectDriver(f('MFG:Canon;CMD:BJL,BJRaster3,BSCCe;SOJ:TXT01;MDL:MP140 series;CLS:PRINTER;', vid: 0x04a9)),
+        'canon_bj',
+      );
       expect(detectDriver(f('MFG:Canon;MDL:MP140 series;CLS:PRINTER;', vid: 0x04a9)), 'canon_bj');
     });
     test('PCL and PostScript lasers', () {
-      expect(detectDriver(f('MFG:Hewlett-Packard;MDL:HP LaserJet 1320 series;CMD:PJL,MLC,PCL,PCLXL,POSTSCRIPT;')),
-          'pcl');
+      expect(
+        detectDriver(f('MFG:Hewlett-Packard;MDL:HP LaserJet 1320 series;CMD:PJL,MLC,PCL,PCLXL,POSTSCRIPT;')),
+        'pcl',
+      );
       expect(detectDriver(f('MFG:Brother;CMD:PJL,PCL,PCLXL;MDL:HL-L2350DW series;')), 'pcl');
       expect(detectDriver(f('MFG:Xerox;CMD:POSTSCRIPT;MDL:Phaser;')), 'ps');
     });
@@ -404,8 +415,11 @@ void main() {
 
     test('decodes a printer attributes response', () {
       final req = IppRequest(0, 1)
-        ..add(IppTag.printerAttributes, IppTag.mimeMediaType, 'document-format-supported',
-            <Object>['application/pdf', 'image/pwg-raster', 'image/jpeg'])
+        ..add(IppTag.printerAttributes, IppTag.mimeMediaType, 'document-format-supported', <Object>[
+          'application/pdf',
+          'image/pwg-raster',
+          'image/jpeg',
+        ])
         ..add(IppTag.printerAttributes, IppTag.boolean, 'color-supported', true)
         ..add(IppTag.printerAttributes, IppTag.textWithoutLanguage, 'printer-make-and-model', 'HP DeskJet 2700')
         ..add(IppTag.printerAttributes, IppTag.enumValue, 'printer-state', 3);
@@ -420,11 +434,6 @@ void main() {
       expect(info.colorSupported, isTrue);
       expect(info.makeModel, 'HP DeskJet 2700');
       expect(info.bestFormat, 'image/pwg-raster');
-    });
-
-    test('HTTP head carries the content length', () {
-      expect(latin1.decode(httpPostHead(1234)), contains('Content-Length: 1234\r\n'));
-      expect(latin1.decode(httpPostHead(1)), startsWith('POST /ipp/print HTTP/1.1\r\n'));
     });
   });
 }

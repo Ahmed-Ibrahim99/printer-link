@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -27,14 +28,14 @@ Future<void> main() async {
     driverOverride: store.driverOverride,
     netPlatform: ChannelNetPlatform(),
     defaultNetwork: () => store.defaultNetworkPrinter,
-    onNetworkConnected: (p) => store.savePrinter(p),
+    onNetworkConnected: store.savePrinter,
   );
   // Remember the last connected printer for the Home screen.
   printer.addListener(() {
     if (printer.isReady) store.rememberPrinter(printer.displayName, printer.driver.name);
   });
   runApp(PrintLinkApp(printer: printer, store: store));
-  printer.start();
+  unawaited(printer.start());
 }
 
 class PrintLinkApp extends StatefulWidget {
@@ -85,6 +86,7 @@ class _PrintLinkAppState extends State<PrintLinkApp> with WidgetsBindingObserver
         e.markNeedsBuild();
         e.visitChildren(mark);
       }
+
       (context as Element).visitChildren(mark);
     });
   }
@@ -145,8 +147,10 @@ class _PrintLinkAppState extends State<PrintLinkApp> with WidgetsBindingObserver
         src = await PdfSource.open(path, title: first['name'] as String?);
       } else {
         final images = files.where((f) => (f['mime'] as String? ?? '').startsWith('image/') || f == first);
-        src = await ImageFileSource.open(images.map((f) => File(f['path'] as String)).toList(),
-            title: files.length == 1 ? first['name'] as String? : null);
+        src = await ImageFileSource.open(
+          images.map((f) => File(f['path'] as String)).toList(),
+          title: files.length == 1 ? first['name'] as String? : null,
+        );
       }
       nav.push(MaterialPageRoute(builder: (_) => PreviewScreen(source: src)));
     } catch (e) {
@@ -159,14 +163,14 @@ class _PrintLinkAppState extends State<PrintLinkApp> with WidgetsBindingObserver
 
   @override
   Widget build(BuildContext context) => AppScope(
-        printer: widget.printer,
-        store: widget.store,
-        child: MaterialApp(
-          navigatorKey: _nav,
-          title: 'PrintLink',
-          debugShowCheckedModeBanner: false,
-          theme: _theme,
-          home: const HomeScreen(),
-        ),
-      );
+    printer: widget.printer,
+    store: widget.store,
+    child: MaterialApp(
+      navigatorKey: _nav,
+      title: 'PrintLink',
+      debugShowCheckedModeBanner: false,
+      theme: _theme,
+      home: const HomeScreen(),
+    ),
+  );
 }

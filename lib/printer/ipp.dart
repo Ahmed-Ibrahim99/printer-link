@@ -112,9 +112,8 @@ class IppResponse {
 
   bool get ok => statusCode < 0x0100;
 
-  Map<String, List<Object>> group(int tag) => groups
-      .where((g) => g.$1 == tag)
-      .fold(<String, List<Object>>{}, (m, g) => m..addAll(g.$2));
+  Map<String, List<Object>> group(int tag) =>
+      groups.where((g) => g.$1 == tag).fold(<String, List<Object>>{}, (m, g) => m..addAll(g.$2));
 
   List<Object> printerAttr(String name) => group(IppTag.printerAttributes)[name] ?? const [];
 
@@ -170,15 +169,6 @@ class IppResponse {
   }
 }
 
-/// Builds the HTTP/1.1 request head for an IPP POST over USB.
-Uint8List httpPostHead(int contentLength, {String path = '/ipp/print'}) => ascii.encode(
-    'POST $path HTTP/1.1\r\n'
-    'Host: localhost\r\n'
-    'Content-Type: application/ipp\r\n'
-    'Content-Length: $contentLength\r\n'
-    'Connection: keep-alive\r\n'
-    '\r\n');
-
 /// What the app needs to know about an IPP printer.
 class IppPrinterInfo {
   IppPrinterInfo({
@@ -205,8 +195,11 @@ class IppPrinterInfo {
     final colors = r.strings('marker-colors');
     final markers = <IppMarker>[
       for (var i = 0; i < names.length; i++)
-        IppMarker(names[i], i < levels.length && levels[i] is int ? levels[i] as int : -1,
-            i < colors.length ? colors[i] : ''),
+        IppMarker(
+          names[i],
+          i < levels.length && levels[i] is int ? levels[i] as int : -1,
+          i < colors.length ? colors[i] : '',
+        ),
     ];
     String? first(String n) {
       final v = r.strings(n).firstOrNull?.trim();
@@ -261,9 +254,9 @@ class IppPrinterInfo {
 
   /// Resolutions accepted for Apple raster ("RS300-600").
   List<int> get urfResolutions => [
-        for (final u in urf)
-          if (u.startsWith('RS')) ...u.substring(2).split('-').map(int.tryParse).whereType<int>(),
-      ];
+    for (final u in urf)
+      if (u.startsWith('RS')) ...u.substring(2).split('-').map(int.tryParse).whereType<int>(),
+  ];
 
   /// Raster resolution to use for [format]: 300 dpi when the printer takes
   /// it, otherwise the nearest supported value.
@@ -311,7 +304,9 @@ class IppPrinterInfo {
         'connecting-to-device' => null,
         _ => null,
       };
-      if (text != null) out.add(PrinterAlert(text, severe && !k.endsWith('-low') && k != 'toner-low' && k != 'marker-supply-low'));
+      if (text != null) {
+        out.add(PrinterAlert(text, severe && !k.endsWith('-low') && k != 'toner-low' && k != 'marker-supply-low'));
+      }
     }
     for (final m in markers) {
       if (m.level >= 0 && m.level <= 15 && !out.any((a) => a.text.contains('low') || a.text.contains('empty'))) {
@@ -369,14 +364,16 @@ IppRequest getPrinterAttributesRequest(int id, {String uri = 'ipp://localhost/ip
   return r;
 }
 
-IppRequest printJobRequest(int id,
-    {required String jobName,
-    required String format,
-    bool color = false,
-    String? media,
-    int copies = 1,
-    bool duplex = false,
-    String uri = 'ipp://localhost/ipp/print'}) {
+IppRequest printJobRequest(
+  int id, {
+  required String jobName,
+  required String format,
+  bool color = false,
+  String? media,
+  int copies = 1,
+  bool duplex = false,
+  String uri = 'ipp://localhost/ipp/print',
+}) {
   final r = IppRequest.standard(IppOp.printJob, id, uri: uri);
   r.add(IppTag.operationAttributes, IppTag.nameWithoutLanguage, 'requesting-user-name', 'printlink');
   r.add(IppTag.operationAttributes, IppTag.nameWithoutLanguage, 'job-name', jobName);

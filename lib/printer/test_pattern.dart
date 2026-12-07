@@ -48,8 +48,11 @@ MonoBitmap syntheticPage(int width, int height, {int seed = 1}) {
 MonoBitmap padRight(MonoBitmap src, int newWidth) {
   final dst = MonoBitmap(newWidth, src.height);
   for (var y = 0; y < src.height; y++) {
-    dst.data.setRange(y * dst.bytesPerRow, y * dst.bytesPerRow + src.bytesPerRow,
-        Uint8List.sublistView(src.data, y * src.bytesPerRow, (y + 1) * src.bytesPerRow));
+    dst.data.setRange(
+      y * dst.bytesPerRow,
+      y * dst.bytesPerRow + src.bytesPerRow,
+      Uint8List.sublistView(src.data, y * src.bytesPerRow, (y + 1) * src.bytesPerRow),
+    );
     // clear bits past src.width inside the last copied byte
     if (src.width & 7 != 0) {
       final i = y * dst.bytesPerRow + src.bytesPerRow - 1;

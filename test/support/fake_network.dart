@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:printlink/net/discovery.dart';
 import 'package:printlink/printer/ipp.dart';
+import 'package:printlink/printer/usb_printer.dart';
+
+import 'memory_printer.dart';
 
 /// Splits an IPP message into (operation/status, request id, attributes by
 /// group, offset of the document data that follows).
@@ -81,13 +85,14 @@ class FakeIppPrinter {
 
   Future<FakeIppPrinter> start() async {
     _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    _server.listen(_handle);
+    _server.listen(handleForTest);
     return this;
   }
 
   Future<void> stop() => _server.close(force: true);
 
-  Future<void> _handle(HttpRequest req) async {
+  /// Serves one request (also usable from another server in tests).
+  Future<void> handleForTest(HttpRequest req) async {
     final body = BytesBuilder();
     await for (final c in req) {
       body.add(c);
@@ -104,7 +109,7 @@ class FakeIppPrinter {
     r.add(IppTag.operationAttributes, IppTag.charset, 'attributes-charset', 'utf-8');
     r.add(IppTag.operationAttributes, IppTag.naturalLanguage, 'attributes-natural-language', 'en');
     if (op == IppOp.getPrinterAttributes) {
-      final g = IppTag.printerAttributes;
+      const g = IppTag.printerAttributes;
       r.add(g, IppTag.mimeMediaType, 'document-format-supported', <Object>[...formats]);
       r.add(g, IppTag.boolean, 'color-supported', color);
       r.add(g, IppTag.textWithoutLanguage, 'printer-make-and-model', model);
@@ -113,8 +118,11 @@ class FakeIppPrinter {
       r.add(g, IppTag.uri, 'printer-uuid', uuid);
       r.add(g, IppTag.enumValue, 'printer-state', 3);
       r.add(g, IppTag.keyword, 'printer-state-reasons', <Object>[...reasons]);
-      r.add(g, IppTag.keyword, 'sides-supported',
-          <Object>['one-sided', if (duplex) 'two-sided-long-edge', if (duplex) 'two-sided-short-edge']);
+      r.add(g, IppTag.keyword, 'sides-supported', <Object>[
+        'one-sided',
+        if (duplex) 'two-sided-long-edge',
+        if (duplex) 'two-sided-short-edge',
+      ]);
       if (urf.isNotEmpty) r.add(g, IppTag.keyword, 'urf-supported', <Object>[...urf]);
       r.add(g, IppTag.nameWithoutLanguage, 'marker-names', <Object>['Black', 'Cyan']);
       r.add(g, IppTag.integer, 'marker-levels', <Object>[70, 12]);
@@ -138,11 +146,14 @@ class FakeRawPrinter {
     _server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     _server.listen((s) {
       final b = BytesBuilder();
-      s.listen(b.add, onDone: () {
-        final bytes = b.takeBytes();
-        if (bytes.isNotEmpty) jobs.add(bytes);
-        s.destroy();
-      });
+      s.listen(
+        b.add,
+        onDone: () {
+          final bytes = b.takeBytes();
+          if (bytes.isNotEmpty) jobs.add(bytes);
+          s.destroy();
+        },
+      );
     });
     return this;
   }
@@ -197,8 +208,10 @@ class FakeEsclScanner {
       res.headers.contentType = ContentType('text', 'xml');
       res.write(caps);
     } else if (req.method == 'GET' && p == '/eSCL/ScannerStatus') {
-      res.write('<scan:ScannerStatus xmlns:scan="x" xmlns:pwg="y"><pwg:State>Idle</pwg:State>'
-          '<scan:AdfState>${feederPages > 0 ? 'ScannerAdfLoaded' : 'ScannerAdfEmpty'}</scan:AdfState></scan:ScannerStatus>');
+      res.write(
+        '<scan:ScannerStatus xmlns:scan="x" xmlns:pwg="y"><pwg:State>Idle</pwg:State>'
+        '<scan:AdfState>${feederPages > 0 ? 'ScannerAdfLoaded' : 'ScannerAdfEmpty'}</scan:AdfState></scan:ScannerStatus>',
+      );
     } else if (req.method == 'POST' && p == '/eSCL/ScanJobs') {
       settings.add(body);
       _feederJob = body.contains('<pwg:InputSource>Feeder</pwg:InputSource>');
@@ -249,4 +262,114 @@ class FakeNetPlatform implements NetPlatform {
 
   @override
   Future<void> openWifiSettings() async => settingsOpened++;
+}
+
+/// A driverless USB printer with an IPP-over-USB interface and an eSCL
+/// scanner behind it, answering HTTP like the real device does.
+class IppUsbPrinter extends MemoryPrinterApi {
+  IppUsbPrinter({this.withScanner = true})
+    : super(
+        devices: [
+          UsbDeviceInfo(
+            name: '/dev/bus/usb/001/009',
+            vendorId: 0x03f0,
+            productId: 0x5c2a,
+            manufacturer: 'HP',
+            product: 'HP Smart Tank 580',
+            hasPermission: true,
+            isPrinter: true,
+            hasMassStorage: false,
+            hasIppUsb: true,
+            hasRawPrinter: false,
+          ),
+        ],
+        deviceId: 'MFG:HP;MDL:Smart Tank 580-590 series;CMD:PCL3GUI,PJL,URF,PWGRaster;CLS:PRINTER;',
+      );
+
+  final bool withScanner;
+  final _pending = BytesBuilder();
+  final requests = <String>[];
+  final jobs = <FakeJob>[];
+  final scanSettings = <String>[];
+  var _pagesLeft = 0;
+  int feederPages = 2;
+  bool duplex = false;
+  late final Uint8List scanJpeg = img.encodeJpg(img.Image(width: 30, height: 42)..clear(img.ColorRgb8(240, 240, 240)));
+  String? lastMode;
+
+  @override
+  Future<Map<String, dynamic>> open(String name, {String mode = 'raw'}) async {
+    opens++;
+    lastMode = mode;
+    return {'bidirectional': true, 'ipp': true, 'deviceId': deviceId};
+  }
+
+  @override
+  Future<int> write(Uint8List data, {int timeoutMs = 120000}) async {
+    _pending.add(data);
+    return data.length;
+  }
+
+  @override
+  Future<(int, Uint8List, String)> readHttpResponse({int timeoutMs = 60000}) async {
+    final raw = _pending.takeBytes();
+    final headEnd = _indexOf(raw, ascii.encode('\r\n\r\n'));
+    final head = ascii.decode(raw.sublist(0, headEnd));
+    final body = Uint8List.sublistView(raw, headEnd + 4);
+    final line = head.split('\r\n').first; // "POST /ipp/print HTTP/1.1"
+    final len = RegExp(r'Content-Length: (\d+)').firstMatch(head);
+    if (len != null) expect(body.length, int.parse(len.group(1)!), reason: 'Content-Length matches the body');
+    requests.add(line);
+    final [method, path, _] = line.split(' ');
+    if (method == 'POST' && path == '/ipp/print') {
+      final (op, id, groups, docAt) = parseIpp(body);
+      final r = IppRequest(0, id);
+      r.add(IppTag.operationAttributes, IppTag.charset, 'attributes-charset', 'utf-8');
+      if (op == IppOp.getPrinterAttributes) {
+        r.add(IppTag.printerAttributes, IppTag.mimeMediaType, 'document-format-supported', <Object>[
+          'image/urf',
+          'image/pwg-raster',
+          'image/jpeg',
+        ]);
+        r.add(IppTag.printerAttributes, IppTag.textWithoutLanguage, 'printer-make-and-model', 'HP Smart Tank 580-590');
+        r.add(IppTag.printerAttributes, IppTag.boolean, 'color-supported', true);
+        if (duplex) {
+          r.add(IppTag.printerAttributes, IppTag.keyword, 'sides-supported', <Object>['one-sided', 'two-sided-long-edge']);
+        }
+      } else {
+        jobs.add(FakeJob(groups, Uint8List.sublistView(body, docAt)));
+      }
+      return (200, r.encode(), 'HTTP/1.1 200 OK\r\nContent-Type: application/ipp');
+    }
+    if (!withScanner) return (404, Uint8List(0), 'HTTP/1.1 404 Not Found');
+    if (method == 'GET' && path == '/eSCL/ScannerCapabilities') {
+      return (200, utf8.encode(FakeEsclScanner.caps), 'HTTP/1.1 200 OK');
+    }
+    if (method == 'POST' && path == '/eSCL/ScanJobs') {
+      final settings = utf8.decode(body);
+      scanSettings.add(settings);
+      _pagesLeft = settings.contains('>Feeder<') ? feederPages : 1;
+      return (
+        201,
+        Uint8List(0),
+        'HTTP/1.1 201 Created\r\nLocation: http://localhost/eSCL/ScanJobs/7\r\nContent-Length: 0',
+      );
+    }
+    if (method == 'GET' && path == '/eSCL/ScanJobs/7/NextDocument') {
+      if (_pagesLeft-- > 0) return (200, scanJpeg, 'HTTP/1.1 200 OK');
+      return (404, Uint8List(0), 'HTTP/1.1 404 Not Found');
+    }
+    return (200, Uint8List(0), 'HTTP/1.1 200 OK');
+  }
+
+  static int _indexOf(Uint8List d, List<int> p) {
+    outer:
+    for (var i = 0; i <= d.length - p.length; i++) {
+      for (var j = 0; j < p.length; j++) {
+        if (d[i + j] != p[j]) continue outer;
+      }
+      return i;
+    }
+    return -1;
+  }
 }

@@ -10,7 +10,13 @@ import 'network_printer.dart';
 
 /// One DNS-SD service found on the network.
 class ServiceRecord {
-  ServiceRecord({required this.type, required this.instance, required this.host, required this.port, this.txt = const {}});
+  ServiceRecord({
+    required this.type,
+    required this.instance,
+    required this.host,
+    required this.port,
+    this.txt = const {},
+  });
   final String type;
   final String instance;
   final String host;
@@ -48,29 +54,23 @@ class ChannelNetPlatform implements NetPlatform {
   static const _events = EventChannel('printlink/net_events');
 
   @override
-  Stream<ServiceRecord> browse(List<String> types) {
-    late StreamController<ServiceRecord> c;
-    StreamSubscription<dynamic>? sub;
-    c = StreamController<ServiceRecord>(
-      onListen: () {
-        sub = _events.receiveBroadcastStream({'types': types}).listen((e) {
-          final m = e as Map<dynamic, dynamic>;
-          if (m['type'] == 'error') return;
-          final txt = <String, String>{};
-          (m['txt'] as Map<dynamic, dynamic>? ?? const {}).forEach((k, v) => txt['$k'.toLowerCase()] = '$v');
-          c.add(ServiceRecord(
-            type: m['serviceType'] as String? ?? '',
-            instance: m['name'] as String? ?? '',
-            host: m['host'] as String? ?? '',
-            port: (m['port'] as num?)?.toInt() ?? 0,
-            txt: txt,
-          ));
-        }, onError: (Object e) {});
-      },
-      onCancel: () => sub?.cancel(),
-    );
-    return c.stream;
-  }
+  Stream<ServiceRecord> browse(List<String> types) => _events
+      .receiveBroadcastStream({'types': types})
+      .map((e) => e as Map<dynamic, dynamic>)
+      .where((m) => m['type'] != 'error')
+      .map(
+        (m) => ServiceRecord(
+          type: m['serviceType'] as String? ?? '',
+          instance: m['name'] as String? ?? '',
+          host: m['host'] as String? ?? '',
+          port: (m['port'] as num?)?.toInt() ?? 0,
+          txt: {
+            for (final MapEntry(:key, :value) in (m['txt'] as Map<dynamic, dynamic>? ?? const {}).entries)
+              '$key'.toLowerCase(): '$value',
+          },
+        ),
+      )
+      .handleError((Object _) {});
 
   @override
   Future<WifiState> wifiState() async {
@@ -103,14 +103,38 @@ class ChannelNetPlatform implements NetPlatform {
   }
 }
 
+/// Well-known printer ports (configurable for tests).
+class PrinterPorts {
+  const PrinterPorts({
+    this.ipp = 631,
+    this.ipps = 443,
+    this.http = 80,
+    this.raw = 9100,
+    this.escl = const [(80, false), (8080, false), (443, true)],
+  });
+
+  final int ipp;
+  final int ipps;
+  final int http;
+  final int raw;
+
+  /// (port, tls) pairs where eSCL scanners usually listen.
+  final List<(int, bool)> escl;
+}
+
 /// Finds network printers and scanners: DNS-SD (Bonjour / mDNS) first, then
 /// a quick probe of the local subnet for printers that don't advertise.
 class PrinterDiscovery {
-  PrinterDiscovery(this.platform, {this.subnetProbe = true, HttpTransport Function(String host, int port, bool tls)? http})
-      : _http = http ?? ((h, p, tls) => NetHttpTransport(h, p, tls: tls));
+  PrinterDiscovery(
+    this.platform, {
+    this.subnetProbe = true,
+    this.ports = const PrinterPorts(),
+    HttpTransport Function(String host, int port, bool tls)? http,
+  }) : _http = http ?? ((h, p, tls) => NetHttpTransport(h, p, tls: tls));
 
   final NetPlatform platform;
   final bool subnetProbe;
+  final PrinterPorts ports;
   final HttpTransport Function(String host, int port, bool tls) _http;
 
   static const serviceTypes = ['_ipp._tcp', '_ipps._tcp', '_pdl-datastream._tcp', '_uscan._tcp', '_uscans._tcp'];
@@ -126,8 +150,7 @@ class PrinterDiscovery {
 
     void emit() {
       if (closed) return;
-      final list = found.values.toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      final list = found.values.toList()..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       out.add(list);
     }
 
@@ -162,7 +185,13 @@ class PrinterDiscovery {
         emit();
         sub = platform.browse(serviceTypes).listen((r) {
           if (r.host.isEmpty || r.port <= 0) return;
-          final p = NetworkPrinter.fromService(type: r.type, instance: r.instance, host: r.host, port: r.port, txt: r.txt);
+          final p = NetworkPrinter.fromService(
+            type: r.type,
+            instance: r.instance,
+            host: r.host,
+            port: r.port,
+            txt: r.txt,
+          );
           if (p != null) add(p);
         });
         stop = Timer(duration, finish);
@@ -202,14 +231,21 @@ class PrinterDiscovery {
     return a == 10 || (a == 172 && b >= 16 && b < 32) || (a == 192 && b == 168);
   }
 
-  /// Tries the IPP (631) and RAW (9100) ports on every address of the /24
+  /// Tries the IPP and RAW ports on every address of the /24
   /// network around [ip].
-  Stream<NetworkPrinter> probeSubnet(String ip, {int concurrency = 48, Duration timeout = const Duration(milliseconds: 600)}) async* {
+  Stream<NetworkPrinter> probeSubnet(
+    String ip, {
+    int concurrency = 48,
+    Duration timeout = const Duration(milliseconds: 600),
+  }) async* {
     final parts = ip.split('.');
     if (parts.length != 4) return;
     final prefix = parts.take(3).join('.');
     final me = int.tryParse(parts[3]);
-    final hosts = [for (var i = 1; i < 255; i++) if (i != me) '$prefix.$i'];
+    final hosts = [
+      for (var i = 1; i < 255; i++)
+        if (i != me) '$prefix.$i',
+    ];
     final results = StreamController<NetworkPrinter>();
     var next = 0;
     var running = 0;
@@ -229,14 +265,22 @@ class PrinterDiscovery {
         final h = hosts[next++];
         running++;
         () async {
-          final ipp = await open(h, 631);
-          final raw = await open(h, 9100);
+          final ipp = await open(h, ports.ipp);
+          final raw = await open(h, ports.raw);
           if (ipp || raw) {
-            results.add(NetworkPrinter(host: h, name: 'Printer at $h', ippPort: ipp ? 631 : null, rawPort: raw ? 9100 : null, lastSeen: DateTime.now()));
+            results.add(
+              NetworkPrinter(
+                host: h,
+                name: 'Printer at $h',
+                ippPort: ipp ? ports.ipp : null,
+                rawPort: raw ? ports.raw : null,
+                lastSeen: DateTime.now(),
+              ),
+            );
           }
           running--;
           if (next >= hosts.length && running == 0) {
-            results.close();
+            unawaited(results.close());
           } else {
             pump();
           }
@@ -256,23 +300,22 @@ class PrinterDiscovery {
       final t = _http(p.host, p.ippPort!, p.ippTls);
       try {
         final paths = [p.ippPath, ...IppClient.commonPaths.where((x) => x != p.ippPath)];
-        final hit = await IppClient.probe(t, scheme: p.ippTls ? 'ipps' : 'ipp', paths: paths, timeout: const Duration(seconds: 4));
+        final hit = await IppClient.probe(
+          t,
+          scheme: p.ippTls ? 'ipps' : 'ipp',
+          paths: paths,
+          timeout: const Duration(seconds: 4),
+        );
         if (hit != null) {
           final (client, info) = hit;
-          final dev = info.deviceId == null ? null : DeviceId.parse(info.deviceId!);
-          final model = info.makeModel != 'IPP printer' ? info.makeModel : dev?.friendlyName;
-          r = r.copyWith(
-            ippPath: client.path,
-            model: model,
-            name: p.name.startsWith('Printer at ') ? (info.name != null && !info.name!.contains('/') ? (model ?? info.name) : model) : null,
-            uuid: info.uuid?.replaceFirst('urn:uuid:', ''),
-            formats: {...p.formats, ...info.formats}.toList(),
-            color: info.colorSupported,
-            duplex: info.duplexSupported,
-            location: info.location,
-          );
+          r = r.withIpp(info, ippPath: client.path);
+          if (p.name.startsWith('Printer at ')) {
+            // found by the subnet probe: name it after its model
+            final model = r.model ?? (info.deviceId == null ? null : DeviceId.parse(info.deviceId).friendlyName);
+            if (model != null) r = r.copyWith(name: model, model: model);
+          }
         } else if (p.rawPort != null) {
-          r = NetworkPrinter.fromJson({...r.toJson()}..remove('ippPort'));
+          r = r.withoutIpp();
         }
       } catch (_) {
         // keep what DNS-SD told us
@@ -289,7 +332,7 @@ class PrinterDiscovery {
 
   /// Looks for an eSCL scanner on the usual ports.
   Future<(int, String, bool)?> findEscl(String host) async {
-    for (final (port, tls) in const [(80, false), (8080, false), (443, true)]) {
+    for (final (port, tls) in ports.escl) {
       final t = _http(host, port, tls);
       try {
         final reply = await t.request('GET', '/eSCL/ScannerCapabilities', timeout: const Duration(seconds: 3));
@@ -309,10 +352,10 @@ class PrinterDiscovery {
     NetworkPrinter? found;
     if (protocol == 'auto' || protocol == 'ipp' || protocol == 'ipps') {
       final tries = <(int, bool)>[
-        if (protocol != 'ipps') (631, false),
-        if (protocol != 'ipp') (443, true),
-        if (protocol != 'ipp') (631, true),
-        if (protocol == 'auto') (80, false),
+        if (protocol != 'ipps') (ports.ipp, false),
+        if (protocol != 'ipp') (ports.ipps, true),
+        if (protocol != 'ipp') (ports.ipp, true),
+        if (protocol == 'auto') (ports.http, false),
       ];
       for (final (port, tls) in tries) {
         final t = _http(host, port, tls);
@@ -323,18 +366,11 @@ class PrinterDiscovery {
             found = NetworkPrinter(
               host: host,
               name: name?.trim().isNotEmpty == true ? name!.trim() : info.makeModel,
-              model: info.makeModel,
               ippPort: port,
               ippTls: tls,
-              ippPath: client.path,
-              uuid: info.uuid?.replaceFirst('urn:uuid:', ''),
-              formats: info.formats,
-              color: info.colorSupported,
-              duplex: info.duplexSupported,
-              location: info.location,
               manual: true,
               lastSeen: DateTime.now(),
-            );
+            ).withIpp(info, ippPath: client.path);
             break;
           }
         } on NetworkUnreachable {
@@ -350,10 +386,17 @@ class PrinterDiscovery {
     }
     if (protocol == 'auto' || protocol == 'raw') {
       try {
-        final s = await Socket.connect(host, 9100, timeout: const Duration(seconds: 4));
+        final s = await Socket.connect(host, ports.raw, timeout: const Duration(seconds: 4));
         s.destroy();
-        found = (found ?? NetworkPrinter(host: host, name: name?.trim().isNotEmpty == true ? name!.trim() : 'Printer at $host', manual: true, lastSeen: DateTime.now()))
-            .copyWith(rawPort: 9100);
+        found =
+            (found ??
+                    NetworkPrinter(
+                      host: host,
+                      name: name?.trim().isNotEmpty == true ? name!.trim() : 'Printer at $host',
+                      manual: true,
+                      lastSeen: DateTime.now(),
+                    ))
+                .copyWith(rawPort: ports.raw);
       } catch (_) {}
     }
     if (found == null) return null;
