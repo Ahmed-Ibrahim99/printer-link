@@ -34,6 +34,8 @@ class JobConfig {
     this.timestamp,
     this.pjl = true,
     this.ippFormat = 'image/pwg-raster',
+    this.ippDpi = 300,
+    this.duplex = false,
   });
 
   final PaperSize paper;
@@ -57,6 +59,12 @@ class JobConfig {
 
   /// Document format used with the IPP transport.
   final String ippFormat;
+
+  /// Raster resolution for the IPP transport (PWG / Apple raster / JPEG).
+  final int ippDpi;
+
+  /// Print on both sides (IPP printers that support it).
+  final bool duplex;
 }
 
 /// A printer language. Implementations must be stateless: [encodePage] runs

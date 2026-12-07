@@ -104,8 +104,8 @@ abstract class UsbPrinterApi {
   Future<bool> requestPermission(String name);
   Future<Map<String, dynamic>> open(String name, {String mode = 'raw'});
 
-  /// Reads one HTTP response from the IPP-USB channel: (status, body).
-  Future<(int, Uint8List)> readHttpResponse({int timeoutMs = 60000});
+  /// Reads one HTTP response from the IPP-USB channel: (status, body, head).
+  Future<(int, Uint8List, String)> readHttpResponse({int timeoutMs = 60000});
 
   Future<Map<String, dynamic>> scannerOpen(String name);
   Future<void> scannerClose();
@@ -160,9 +160,13 @@ class ChannelUsbPrinterApi implements UsbPrinterApi {
   }
 
   @override
-  Future<(int, Uint8List)> readHttpResponse({int timeoutMs = 60000}) async {
+  Future<(int, Uint8List, String)> readHttpResponse({int timeoutMs = 60000}) async {
     final r = await _method.invokeMapMethod<String, dynamic>('readHttpResponse', {'timeoutMs': timeoutMs});
-    return ((r?['status'] as num?)?.toInt() ?? 0, (r?['body'] as Uint8List?) ?? Uint8List(0));
+    return (
+      (r?['status'] as num?)?.toInt() ?? 0,
+      (r?['body'] as Uint8List?) ?? Uint8List(0),
+      (r?['head'] as String?) ?? '',
+    );
   }
 
   @override

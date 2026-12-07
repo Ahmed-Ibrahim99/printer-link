@@ -5,11 +5,13 @@ import '../app_scope.dart';
 import '../print/print_source.dart';
 import '../data/app_store.dart';
 import '../printer/drivers/driver.dart';
+import '../printer/ipp.dart';
 import '../printer/printer_controller.dart';
 import '../printer/zjs_writer.dart';
-import 'connect_screen.dart';
+import 'add_printer_screen.dart';
 import 'help_screen.dart';
 import 'preview_screen.dart';
+import 'printers_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -44,23 +46,35 @@ class PrinterScreen extends StatelessWidget {
                     AppCard(
                       child: Column(children: [
                         Row(children: [
-                          const IconBox(Icons.print_rounded, size: 48, radius: 16),
+                          IconBox(p.isNetwork ? Icons.wifi_rounded : Icons.print_rounded, size: 48, radius: 16),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text(p.isConnected ? p.displayName : 'No printer connected',
                                   style: AppText.bodyStrong, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              Text(id?.manufacturer ?? dev?.manufacturer ?? 'Connect over USB OTG',
+                              Text(
+                                  p.isNetwork
+                                      ? (p.ipp?.location ?? p.network?.location ?? id?.manufacturer ?? 'Network printer')
+                                      : (id?.manufacturer ?? dev?.manufacturer ?? 'Connect over USB or Wi-Fi'),
                                   style: AppText.caption.copyWith(color: AppColors.ink2)),
                             ]),
                           ),
                           StatusChip(tone: tone, label: chip),
                         ]),
                         const SizedBox(height: 12),
-                        _kv('Connection', dev == null ? '—' : 'USB · ${dev.vidPid}'),
-                        _kv('Language', id == null ? '—' : (id.commandSets.isEmpty ? 'ZjStream (JBIG)' : id.commandSets.join(', '))),
-                        _kv('Resolution', '600 × 600 dpi'),
-                        _kv('Back channel', p.isConnected ? (p.bidirectional ? 'Status reporting on' : 'One-way') : '—'),
+                        _kv('Connection', dev == null && !p.isNetwork ? '—' : p.connectionLabel),
+                        if (p.isNetwork && p.network != null) _kv('Protocol', p.network!.protocolLabel),
+                        _kv('Driver', p.isConnected ? p.driver.name : '—'),
+                        if (p.ipp?.bestFormat != null && p.driver.id == 'ipp')
+                          _kv('Format', '${_formatName(p.ipp!.bestFormat!)} · ${p.ipp!.dpiFor(p.ipp!.bestFormat!)} dpi')
+                        else if (!p.isNetwork)
+                          _kv('Language', id == null ? '—' : (id.commandSets.isEmpty ? 'ZjStream (JBIG)' : id.commandSets.join(', '))),
+                        if (p.ipp != null) _kv('Supports', [p.ipp!.colorSupported ? 'Colour' : 'Black & white', if (p.ipp!.duplexSupported) '2-sided'].join(' · ')),
+                        if (p.escl != null || p.canScanPixma) _kv('Scanner', p.escl != null ? 'eSCL (AirScan)' : 'Canon PIXMA'),
+                        if (p.ipp?.markers.isNotEmpty == true)
+                          _kv('Supplies', p.ipp!.markers.where((m) => m.level >= 0).map((m) => '${m.name} ${m.level}%').join(' · ')),
+                        if (!p.isNetwork) _kv('Back channel', p.isConnected ? (p.bidirectional ? 'Status reporting on' : 'One-way') : '—'),
+                        for (final a in p.ipp?.alerts ?? const <PrinterAlert>[]) _kv(a.severe ? 'Needs attention' : 'Note', a.text),
                         if (id?.firmware != null) _kv('Firmware', id!.firmware!),
                         if (p.lastStatus?.display != null) _kv('Printer says', p.lastStatus!.friendly),
                       ]),
@@ -113,13 +127,20 @@ class PrinterScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                       child: Column(children: [
                         SettingRow(
+                          icon: Icons.print_outlined,
+                          title: 'Printers',
+                          subtitle: 'Switch printer, add a Wi-Fi printer',
+                          trailing: Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrintersScreen())),
+                        ),
+                        SettingRow(
                           icon: Icons.description_outlined,
                           title: 'Print test page',
                           subtitle: 'Check the connection and quality',
                           trailing: Icon(Icons.chevron_right_rounded, color: AppColors.ink3),
                           onTap: () {
                             final src = TestPageSource(printerName: p.displayName, details: {
-                              'Connection': dev == null ? 'not connected' : 'USB ${dev.vidPid}',
+                              'Connection': p.isConnected ? p.connectionLabel : 'not connected',
                               if (id?.model != null) 'Model': id!.model!,
                               if (id?.firmware != null) 'Firmware': id!.firmware!,
                               'Date': DateTime.now().toString().substring(0, 16),
@@ -214,15 +235,19 @@ class PrinterScreen extends StatelessWidget {
                         onPressed: p.state == ConnState.busy
                             ? null
                             : () async {
-                                await p.disconnect();
-                                await p.refresh();
+                                if (p.isNetwork && p.network != null) {
+                                  await p.connectNetwork(p.network!);
+                                } else {
+                                  await p.disconnect();
+                                  await p.refresh();
+                                }
                               },
                       )
                     : LlButton(
-                        label: 'Connect printer',
-                        icon: Icons.usb_rounded,
+                        label: 'Add a printer',
+                        icon: Icons.add_rounded,
                         onPressed: () =>
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectScreen())),
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddPrinterScreen())),
                       ),
               ),
             ]);
@@ -233,8 +258,8 @@ class PrinterScreen extends StatelessWidget {
   }
 
   static Future<void> _chooseDriver(BuildContext context, PrinterController p, AppStore store) async {
-    final dev = p.device;
-    if (dev == null) return;
+    final key = p.overrideKey;
+    if (key == null) return;
     final detected = p.detectedDriverId == null ? null : driverById(p.detectedDriverId);
     final picked = await showModalBottomSheet<String>(
       context: context,
@@ -254,7 +279,7 @@ class PrinterScreen extends StatelessWidget {
       ),
     );
     if (picked == null) return;
-    await store.setDriverOverride(dev.vidPid, picked == 'auto' ? null : picked);
+    await store.setDriverOverride(key, picked == 'auto' ? null : picked);
     await p.applyDriverChoice();
   }
 
@@ -265,6 +290,13 @@ class PrinterScreen extends StatelessWidget {
         trailing: selected ? Icon(Icons.check_circle_rounded, color: AppColors.primary) : null,
         onTap: () => Navigator.pop(c, id),
       );
+
+  static String _formatName(String f) => switch (f) {
+        'image/pwg-raster' => 'PWG raster',
+        'image/urf' => 'Apple raster',
+        'image/jpeg' => 'JPEG',
+        _ => f,
+      };
 
   static Widget _kv(String k, String v) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),

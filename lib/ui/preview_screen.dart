@@ -200,6 +200,17 @@ class _PreviewScreenState extends State<PreviewScreen> {
                           },
                         ),
                       ),
+                    if (printer.supportsDuplex)
+                      SettingRow(
+                        icon: Icons.flip_rounded,
+                        title: 'Sides',
+                        subtitle: _s.duplex ? 'Both sides (long edge)' : 'One side',
+                        trailing: Segmented<bool>(
+                          options: const {false: '1‑sided', true: '2‑sided'},
+                          value: _s.duplex,
+                          onChanged: (v) => _update(_s.copyWith(duplex: v)),
+                        ),
+                      ),
                     SettingRow(
                       icon: Icons.texture_rounded,
                       title: 'Optimise for',

@@ -5,6 +5,7 @@ import '../printer/printer_controller.dart';
 import 'help_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'wifi_printers_screen.dart';
 
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
@@ -136,13 +137,27 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       onPressed: _search,
                     ),
                   const SizedBox(height: 10),
-                  LlButton(
-                    label: 'Troubleshooting',
-                    icon: Icons.help_outline_rounded,
-                    primary: false,
-                    onPressed: () =>
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
-                  ),
+                  Row(children: [
+                    Expanded(
+                      child: LlButton(
+                        label: 'Use Wi-Fi',
+                        icon: Icons.wifi_rounded,
+                        primary: false,
+                        onPressed: () => Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => const WifiPrintersScreen())),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: LlButton(
+                        label: 'Help',
+                        icon: Icons.help_outline_rounded,
+                        primary: false,
+                        onPressed: () =>
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpScreen())),
+                      ),
+                    ),
+                  ]),
                 ]),
               ),
             ]);

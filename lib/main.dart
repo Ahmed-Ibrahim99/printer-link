@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_scope.dart';
 import 'data/app_store.dart';
+import 'net/discovery.dart';
 import 'print/print_source.dart';
 import 'printer/fake_usb_printer.dart';
 import 'printer/printer_controller.dart';
@@ -21,7 +22,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await AppStore.open();
   final UsbPrinterApi api = kFakePrinter ? FakeUsbPrinterApi() : ChannelUsbPrinterApi();
-  final printer = PrinterController(api, driverOverride: store.driverOverride);
+  final printer = PrinterController(
+    api,
+    driverOverride: store.driverOverride,
+    netPlatform: ChannelNetPlatform(),
+    defaultNetwork: () => store.defaultNetworkPrinter,
+    onNetworkConnected: (p) => store.savePrinter(p),
+  );
   // Remember the last connected printer for the Home screen.
   printer.addListener(() {
     if (printer.isReady) store.rememberPrinter(printer.displayName, printer.driver.name);

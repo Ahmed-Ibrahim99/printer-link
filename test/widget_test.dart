@@ -50,14 +50,20 @@ void main() {
     printer.dispose();
   });
 
-  testWidgets('without printer, tapping the card opens Connect screen', (tester) async {
+  testWidgets('without printer, the card leads to Add a printer and the USB connect screen', (tester) async {
     final api = MemoryPrinterApi();
     final (printer, store) = await tester.runAsync(() => setup(api)) as (PrinterController, AppStore);
     await pumpApp(tester, printer, store);
 
     expect(find.text('Not connected'), findsOneWidget);
     expect(find.text('No printer connected'), findsOneWidget);
-    await tester.tap(find.text('Plug in any USB printer'));
+    await tester.tap(find.text('Plug in a USB printer or add a Wi‑Fi printer'));
+    await settle(tester);
+    expect(find.text('How is your printer connected?'), findsOneWidget);
+    for (final t in ['Wi‑Fi network', 'USB cable', 'Wi‑Fi Direct', 'Enter IP address']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    await tester.tap(find.text('USB cable'));
     await settle(tester);
     expect(find.text('Plug in your printer'), findsOneWidget);
     expect(find.text('Search for printer'), findsOneWidget);

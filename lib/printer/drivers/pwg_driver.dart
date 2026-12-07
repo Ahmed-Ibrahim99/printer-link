@@ -17,9 +17,9 @@ class PwgIppDriver extends PrinterDriver {
   @override
   String get id => 'ipp';
   @override
-  String get name => 'Driverless (IPP over USB)';
+  String get name => 'Driverless (IPP)';
   @override
-  String get description => 'Modern printers with IPP Everywhere / Mopria / AirPrint over USB';
+  String get description => 'Modern printers with IPP Everywhere, Mopria or AirPrint (USB or Wi-Fi)';
   @override
   bool get supportsColor => true;
   @override
@@ -34,10 +34,37 @@ class PwgIppDriver extends PrinterDriver {
       };
 
   @override
-  Uint8List beginJob(JobConfig c) => Uint8List.fromList('RaS2'.codeUnits); // sync word
+  Uint8List beginJob(JobConfig c) => switch (c.ippFormat) {
+        'image/urf' => urfFileHeader(0),
+        'image/jpeg' => Uint8List(0),
+        _ => Uint8List.fromList('RaS2'.codeUnits), // PWG sync word
+      };
+
+  /// Apple raster file header; [pages] may be patched in once known.
+  static Uint8List urfFileHeader(int pages) {
+    final b = Uint8List(12);
+    b.setRange(0, 7, 'UNIRAST'.codeUnits); // + NUL
+    ByteData.sublistView(b).setUint32(8, pages);
+    return b;
+  }
+
+  /// 32-byte Apple raster page header.
+  static Uint8List urfPageHeader(int width, int height, int dpi, {required bool color, bool duplex = false}) {
+    final b = Uint8List(32);
+    final bd = ByteData.sublistView(b);
+    b[0] = color ? 24 : 8; // bits per pixel
+    b[1] = color ? 1 : 0; // sRGB / sGray
+    b[2] = duplex ? 3 : 1; // duplex long edge / simplex
+    b[3] = 4; // normal quality
+    bd.setUint32(12, width);
+    bd.setUint32(16, height);
+    bd.setUint32(20, dpi);
+    return b;
+  }
 
   /// JPEG of the page for IPP printers without PWG raster support.
   static Uint8List encodeJpeg(PageRaster page, JobConfig c) {
+    final dpi = c.ippDpi;
     final width = (c.paper.widthMm / 25.4 * dpi).round();
     final height = (c.paper.heightMm / 25.4 * dpi).round();
     final rs = Resampler(page, dpi.toDouble(), width: width);
@@ -59,13 +86,16 @@ class PwgIppDriver extends PrinterDriver {
   Uint8List encodePage(PageRaster page, JobConfig c, int pageIndex) {
     if (c.ippFormat == 'image/jpeg') return encodeJpeg(page, c);
     final color = c.color;
+    final dpi = c.ippDpi;
     final width = (c.paper.widthMm / 25.4 * dpi).round();
     final height = (c.paper.heightMm / 25.4 * dpi).round();
     final bpp = color ? 3 : 1;
     final rs = Resampler(page, dpi.toDouble(), width: width);
     final lut = toneLut(c.darkness);
     final w = ByteWriter();
-    w.bytes(pageHeader(c, width, height, color: color, pageCount: 0));
+    w.bytes(c.ippFormat == 'image/urf'
+        ? urfPageHeader(width, height, dpi, color: color, duplex: c.duplex)
+        : pageHeader(c, width, height, color: color, pageCount: 0));
 
     var prev = Uint8List(width * bpp);
     var cur = Uint8List(width * bpp);
@@ -142,6 +172,7 @@ class PwgIppDriver extends PrinterDriver {
 
   /// The 1796 byte PWG raster page header (big-endian, CUPS v2 layout).
   static Uint8List pageHeader(JobConfig c, int width, int height, {required bool color, int pageCount = 0}) {
+    final dpi = c.ippDpi;
     final b = ByteData(1796);
     final bytes = b.buffer.asUint8List();
     void str(int off, String s) => bytes.setRange(off, off + s.length, s.codeUnits);
@@ -150,6 +181,7 @@ class PwgIppDriver extends PrinterDriver {
     str(128, 'stationery'); // MediaType
     u32(276, dpi); // HWResolution x
     u32(280, dpi); // HWResolution y
+    if (c.duplex) u32(272, 1); // Duplex
     u32(340, 1); // NumCopies
     u32(352, (c.paper.widthMm / 25.4 * 72).round()); // PageSize w (points)
     u32(356, (c.paper.heightMm / 25.4 * 72).round()); // PageSize h

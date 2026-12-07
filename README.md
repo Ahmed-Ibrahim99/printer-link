@@ -1,16 +1,32 @@
 # PrintLink
 
-Print photos, PDFs and notes from an Android phone to a USB printer over a USB OTG
-cable — no Wi‑Fi, no PC, no drivers. Scan with Canon PIXMA multifunction printers.
-Light and dark mode.
+Print photos, PDFs and notes from an Android phone to **Wi‑Fi and USB printers**, and scan
+from multifunction printers — no PC, no drivers. Light and dark mode.
 
-Design: Figma file "PrintLink – USB Print for HP LaserJet P1102"
-(https://www.figma.com/design/R8qCVcw4UfHsS2RLmXj0uo), including dark variants.
+Design: Figma file "PrintLink" (https://www.figma.com/design/R8qCVcw4UfHsS2RLmXj0uo),
+including every USB / Wi‑Fi / scanner connection state and dark variants.
+
+## Connections
+
+| Connection | How it is found | Printing | Scanning |
+|---|---|---|---|
+| Wi‑Fi network | DNS‑SD / Bonjour (`_ipp`, `_ipps`, `_pdl-datastream`, `_uscan`, `_uscans`) plus a quick probe of the local /24 for printers that don't advertise | IPP 2.0 (PWG raster, Apple raster/URF or JPEG) or RAW port 9100 (PCL, PostScript, ZjStream…) | eSCL / AirScan: glass, document feeder, 2‑sided |
+| Wi‑Fi Direct | Same as Wi‑Fi after joining the printer's `DIRECT‑xx` network; the app routes to Wi‑Fi even without internet | same | same |
+| IP address | Typed in; tries IPP, IPPS and RAW 9100 and several IPP paths | same | eSCL on ports 80 / 8080 / 443 |
+| USB (OTG) | Android USB host, IEEE‑1284 device id | Driverless IPP‑over‑USB or a printer language (below) | eSCL over IPP‑USB, Canon PIXMA protocol |
+
+A plugged‑in USB printer takes over; when it is unplugged the default Wi‑Fi printer is used
+again. Wi‑Fi printers are saved (rename, set default, forget) and their status — paper, jams,
+ink/toner levels — is read over IPP.
 
 ## Supported printers
 
-The app reads the printer's IEEE‑1284 device id and USB interfaces and picks a driver
-automatically (it can be changed in Settings › Printer language):
+Over Wi‑Fi nearly every network printer of the last decade works through IPP Everywhere,
+AirPrint or Mopria (HP, Canon, Epson, Brother, Samsung, Xerox, Kyocera, Ricoh, Lexmark…),
+plus PCL and PostScript printers on port 9100.
+
+Over USB the app reads the printer's IEEE‑1284 device id and USB interfaces and picks a
+driver automatically (it can be changed in Settings › Printer language):
 
 | Driver | Printers | Status |
 |---|---|---|
@@ -18,14 +34,15 @@ automatically (it can be changed in Settings › Printer language):
 | Canon PIXMA BJ raster | Canon PIXMA MP140 / MP150 / MP160 / MP180, iP1800 family (colour + black) | From Gutenprint's MP150-family protocol; to be verified on hardware |
 | PCL 5 raster | HP LaserJets with PCL, Brother / Samsung / Kyocera / Ricoh / Lexmark lasers with PCL | Unit tested |
 | PostScript | Any PostScript printer | Unit tested |
-| Driverless IPP over USB (PWG raster / JPEG) | IPP Everywhere / Mopria / AirPrint printers (most models since ~2015) | Unit tested |
+| Driverless IPP (PWG raster / Apple raster / JPEG), USB or Wi‑Fi | IPP Everywhere / Mopria / AirPrint printers (most models since ~2015) | Tested against an IPP server in the test suite |
 
 Host-based printers with other proprietary languages (e.g. Canon CAPT lasers, Brother
 HBP, Samsung SPL/QPDL, Epson ESC/P‑R inkjets without IPP) are not supported.
 
 ## Scanning
 
-Canon PIXMA generation‑2 scanners (MP140 and siblings) are driven directly over USB with
+eSCL (AirScan / Mopria Scan) scanners over Wi‑Fi or IPP‑over‑USB: glass or document feeder,
+2‑sided where available, colour / grey, 150–600 dpi, multi‑page results. Canon PIXMA generation‑2 scanners (MP140 and siblings) are driven directly over USB with
 the PIXMA protocol (as documented by SANE's pixma backend): colour or grey, 150/300/600
 dpi, A4 or Letter. Scans can be printed, saved to Downloads/PrintLink or shared.
 
@@ -51,13 +68,17 @@ PDF / photo / note ──► PageComposer (dart:ui, 300 dpi) ──► grey ─�
 | Page sources (images, PDF via Android PdfRenderer, text notes, test page) | `lib/print/print_source.dart` |
 | Layout on paper, rotation, fit/fill | `lib/print/page_composer.dart` |
 | Job runner (render next page while sending the current one, copies, cancel) | `lib/print/print_job.dart` |
-| Screens (Home, Connect, Preview, Printing, Quick note, Printer, Help) | `lib/ui/` |
+| Network: HTTP transport (TCP or IPP‑USB), IPP client, DNS‑SD + subnet discovery | `lib/net/` |
+| Android network side (NsdManager discovery, Wi‑Fi state, route to Wi‑Fi Direct) | `android/app/src/main/kotlin/.../NetPlugin.kt` |
+| eSCL scanner client | `lib/scan/escl_scanner.dart` |
+| Screens (Home, Add printer, Wi‑Fi printers, Add by IP, Wi‑Fi Direct, Printers, Connect, Preview, Printing, Scan, Quick note, Printer, Help) | `lib/ui/` |
 
 ## Using it
 
 1. Install `build/app/outputs/flutter-apk/app-release.apk` on the phone.
-2. Turn the printer on, connect it with the printer USB cable + an OTG adapter.
-3. Android asks to open PrintLink / allow USB access — tap OK.
+2. Wi‑Fi: tap the printer card › Add a printer › Wi‑Fi network and pick your printer.
+   USB: turn the printer on, connect it with the printer USB cable + an OTG adapter; Android asks
+   to open PrintLink / allow USB access — tap OK.
 4. Pick Photos, Documents (PDF), Quick note or Scan & print, check the preview, tap **Print**.
 
 You can also *Share → PrintLink* from any app (PDFs and pictures).

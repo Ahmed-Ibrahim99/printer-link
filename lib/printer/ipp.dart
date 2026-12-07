@@ -188,16 +188,52 @@ class IppPrinterInfo {
     required this.state,
     required this.stateReasons,
     required this.media,
+    this.name,
+    this.location,
+    this.deviceId,
+    this.uuid,
+    this.stateMessage,
+    this.sides = const [],
+    this.urf = const [],
+    this.markers = const [],
+    this.pwgResolutions = const [],
   });
 
-  factory IppPrinterInfo.from(IppResponse r) => IppPrinterInfo(
-        formats: r.strings('document-format-supported'),
-        colorSupported: r.printerAttr('color-supported').any((v) => v == true),
-        makeModel: r.strings('printer-make-and-model').firstOrNull ?? 'IPP printer',
-        state: (r.printerAttr('printer-state').firstOrNull as int?) ?? 3,
-        stateReasons: r.strings('printer-state-reasons'),
-        media: r.strings('media-supported'),
-      );
+  factory IppPrinterInfo.from(IppResponse r) {
+    final names = r.strings('marker-names');
+    final levels = r.printerAttr('marker-levels');
+    final colors = r.strings('marker-colors');
+    final markers = <IppMarker>[
+      for (var i = 0; i < names.length; i++)
+        IppMarker(names[i], i < levels.length && levels[i] is int ? levels[i] as int : -1,
+            i < colors.length ? colors[i] : ''),
+    ];
+    String? first(String n) {
+      final v = r.strings(n).firstOrNull?.trim();
+      return v == null || v.isEmpty ? null : v;
+    }
+
+    return IppPrinterInfo(
+      formats: r.strings('document-format-supported'),
+      colorSupported: r.printerAttr('color-supported').any((v) => v == true),
+      makeModel: first('printer-make-and-model') ?? first('printer-info') ?? 'IPP printer',
+      state: (r.printerAttr('printer-state').firstOrNull as int?) ?? 3,
+      stateReasons: r.strings('printer-state-reasons'),
+      media: r.strings('media-supported'),
+      name: first('printer-name'),
+      location: first('printer-location'),
+      deviceId: first('printer-device-id'),
+      uuid: first('printer-uuid'),
+      stateMessage: first('printer-state-message'),
+      sides: r.strings('sides-supported'),
+      urf: r.strings('urf-supported'),
+      markers: markers,
+      pwgResolutions: [
+        for (final s in r.strings('pwg-raster-document-resolution-supported'))
+          if (int.tryParse(s.split('x').first) case final int d) d,
+      ],
+    );
+  }
 
   final List<String> formats;
   final bool colorSupported;
@@ -207,38 +243,147 @@ class IppPrinterInfo {
   final int state;
   final List<String> stateReasons;
   final List<String> media;
+  final String? name;
+  final String? location;
+
+  /// IEEE 1284 device ID ("MFG:HP;MDL:…;CMD:…"), when the printer reports it.
+  final String? deviceId;
+  final String? uuid;
+  final String? stateMessage;
+  final List<String> sides;
+
+  /// Apple raster capabilities ("W8", "SRGB24", "RS300"…).
+  final List<String> urf;
+  final List<IppMarker> markers;
+
+  /// Resolutions (dpi) accepted for PWG raster.
+  final List<int> pwgResolutions;
+
+  /// Resolutions accepted for Apple raster ("RS300-600").
+  List<int> get urfResolutions => [
+        for (final u in urf)
+          if (u.startsWith('RS')) ...u.substring(2).split('-').map(int.tryParse).whereType<int>(),
+      ];
+
+  /// Raster resolution to use for [format]: 300 dpi when the printer takes
+  /// it, otherwise the nearest supported value.
+  int dpiFor(String format) {
+    final c = switch (format) {
+      'image/urf' => urfResolutions,
+      'image/pwg-raster' => pwgResolutions,
+      _ => const <int>[],
+    };
+    if (c.isEmpty || c.contains(300)) return 300;
+    final above = c.where((d) => d > 300).toList()..sort();
+    return above.isNotEmpty ? above.first : c.reduce((a, b) => a > b ? a : b);
+  }
+
+  bool get duplexSupported => sides.any((s) => s.startsWith('two-sided'));
 
   /// Best raster format this app can produce for the printer.
   String? get bestFormat {
     if (formats.contains('image/pwg-raster')) return 'image/pwg-raster';
+    if (formats.contains('image/urf')) return 'image/urf';
     if (formats.contains('image/jpeg')) return 'image/jpeg';
     return null;
   }
+
+  /// Problems worth telling the user about, most important first.
+  List<PrinterAlert> get alerts {
+    final out = <PrinterAlert>[];
+    for (final raw in stateReasons) {
+      final severe = raw.endsWith('-error') || (!raw.endsWith('-warning') && !raw.endsWith('-report'));
+      final k = raw.replaceAll(RegExp(r'-(error|warning|report)$'), '');
+      final text = switch (k) {
+        'none' => null,
+        'media-empty' || 'media-needed' => 'Out of paper — load paper in the tray',
+        'media-jam' => 'Paper jam — clear the jammed paper',
+        'door-open' || 'cover-open' => 'A door or cover is open',
+        'toner-empty' => 'Toner is empty',
+        'toner-low' => 'Toner is low',
+        'marker-supply-empty' => 'Ink or toner is empty',
+        'marker-supply-low' => 'Ink or toner is low',
+        'input-tray-missing' => 'A paper tray is missing',
+        'output-area-full' => 'Output tray is full',
+        'offline' || 'shutdown' => 'The printer is offline',
+        'paused' => 'The printer is paused',
+        'spool-area-full' => 'The printer is busy (queue full)',
+        'connecting-to-device' => null,
+        _ => null,
+      };
+      if (text != null) out.add(PrinterAlert(text, severe && !k.endsWith('-low') && k != 'toner-low' && k != 'marker-supply-low'));
+    }
+    for (final m in markers) {
+      if (m.level >= 0 && m.level <= 15 && !out.any((a) => a.text.contains('low') || a.text.contains('empty'))) {
+        out.add(PrinterAlert('${m.name} is low (${m.level}%)', false));
+      }
+    }
+    out.sort((a, b) => (b.severe ? 1 : 0) - (a.severe ? 1 : 0));
+    return out;
+  }
 }
 
-IppRequest getPrinterAttributesRequest(int id) {
-  final r = IppRequest.standard(IppOp.getPrinterAttributes, id);
-  r.add(IppTag.operationAttributes, IppTag.keyword, 'requested-attributes', <Object>[
-    'document-format-supported',
-    'color-supported',
-    'printer-make-and-model',
-    'printer-state',
-    'printer-state-reasons',
-    'media-supported',
-    'pwg-raster-document-resolution-supported',
-    'pwg-raster-document-type-supported',
-  ]);
+/// An ink/toner supply.
+class IppMarker {
+  const IppMarker(this.name, this.level, this.color);
+  final String name;
+
+  /// 0..100, or negative when unknown.
+  final int level;
+  final String color;
+}
+
+class PrinterAlert {
+  const PrinterAlert(this.text, this.severe);
+  final String text;
+
+  /// Printing cannot continue until it is fixed.
+  final bool severe;
+}
+
+const _printerAttributes = <Object>[
+  'document-format-supported',
+  'color-supported',
+  'printer-make-and-model',
+  'printer-name',
+  'printer-info',
+  'printer-location',
+  'printer-device-id',
+  'printer-uuid',
+  'printer-state',
+  'printer-state-reasons',
+  'printer-state-message',
+  'media-supported',
+  'sides-supported',
+  'urf-supported',
+  'marker-names',
+  'marker-levels',
+  'marker-colors',
+  'pwg-raster-document-resolution-supported',
+  'pwg-raster-document-type-supported',
+];
+
+IppRequest getPrinterAttributesRequest(int id, {String uri = 'ipp://localhost/ipp/print'}) {
+  final r = IppRequest.standard(IppOp.getPrinterAttributes, id, uri: uri);
+  r.add(IppTag.operationAttributes, IppTag.keyword, 'requested-attributes', _printerAttributes);
   return r;
 }
 
 IppRequest printJobRequest(int id,
-    {required String jobName, required String format, bool color = false, String? media, int copies = 1}) {
-  final r = IppRequest.standard(IppOp.printJob, id);
+    {required String jobName,
+    required String format,
+    bool color = false,
+    String? media,
+    int copies = 1,
+    bool duplex = false,
+    String uri = 'ipp://localhost/ipp/print'}) {
+  final r = IppRequest.standard(IppOp.printJob, id, uri: uri);
   r.add(IppTag.operationAttributes, IppTag.nameWithoutLanguage, 'requesting-user-name', 'printlink');
   r.add(IppTag.operationAttributes, IppTag.nameWithoutLanguage, 'job-name', jobName);
   r.add(IppTag.operationAttributes, IppTag.mimeMediaType, 'document-format', format);
   if (media != null) r.add(IppTag.jobAttributes, IppTag.keyword, 'media', media);
   r.add(IppTag.jobAttributes, IppTag.keyword, 'print-color-mode', color ? 'color' : 'monochrome');
+  if (duplex) r.add(IppTag.jobAttributes, IppTag.keyword, 'sides', 'two-sided-long-edge');
   if (copies > 1) r.add(IppTag.jobAttributes, IppTag.integer, 'copies', copies);
   return r;
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../net/network_printer.dart';
 import '../print/print_source.dart';
 import '../printer/zjs_writer.dart';
 import '../ui/theme.dart' show AppearanceMode;
@@ -72,6 +73,59 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Wi-Fi printers the user added, most recent first.
+  List<NetworkPrinter> savedPrinters = [];
+
+  /// Id of the Wi-Fi printer to connect to when no USB printer is plugged in.
+  String? defaultPrinterId;
+
+  NetworkPrinter? get defaultNetworkPrinter =>
+      savedPrinters.where((p) => p.id == defaultPrinterId).firstOrNull ?? savedPrinters.firstOrNull;
+
+  bool isSaved(NetworkPrinter p) => savedPrinters.any((s) => s.id == p.id || s.host == p.host);
+
+  /// Adds or refreshes a saved Wi-Fi printer; [makeDefault] makes it the one
+  /// used automatically.
+  Future<void> savePrinter(NetworkPrinter p, {bool makeDefault = true}) async {
+    final i = savedPrinters.indexWhere((s) => s.id == p.id || s.host == p.host);
+    if (i >= 0) {
+      final old = savedPrinters[i];
+      savedPrinters[i] = p.copyWith(name: old.manual ? old.name : p.name, manual: old.manual || p.manual);
+    } else {
+      savedPrinters.insert(0, p);
+    }
+    if (makeDefault || defaultPrinterId == null) defaultPrinterId = p.id;
+    await _saveNetwork();
+  }
+
+  Future<void> renamePrinter(NetworkPrinter p, String name) async {
+    final i = savedPrinters.indexWhere((s) => s.id == p.id);
+    if (i < 0) return;
+    savedPrinters[i] = savedPrinters[i].copyWith(name: name, manual: true);
+    await _saveNetwork();
+  }
+
+  Future<void> forgetPrinter(NetworkPrinter p) async {
+    savedPrinters.removeWhere((s) => s.id == p.id || s.host == p.host);
+    if (defaultPrinterId == p.id) defaultPrinterId = savedPrinters.firstOrNull?.id;
+    await _saveNetwork();
+  }
+
+  Future<void> setDefaultPrinter(NetworkPrinter p) async {
+    defaultPrinterId = p.id;
+    await _saveNetwork();
+  }
+
+  Future<void> _saveNetwork() async {
+    await _prefs.setString('savedPrinters', jsonEncode(savedPrinters.map((p) => p.toJson()).toList()));
+    if (defaultPrinterId == null) {
+      await _prefs.remove('defaultPrinterId');
+    } else {
+      await _prefs.setString('defaultPrinterId', defaultPrinterId!);
+    }
+    notifyListeners();
+  }
+
   String? driverOverride(String vidPid) => driverOverrides[vidPid];
 
   Future<void> setDriverOverride(String vidPid, String? driverId) async {
@@ -112,6 +166,15 @@ class AppStore extends ChangeNotifier {
     } catch (_) {
       driverOverrides = {};
     }
+    try {
+      final saved = _prefs.getString('savedPrinters');
+      if (saved != null) {
+        savedPrinters = (jsonDecode(saved) as List).map((e) => NetworkPrinter.fromJson(e as Map<String, dynamic>)).toList();
+      }
+    } catch (_) {
+      savedPrinters = [];
+    }
+    defaultPrinterId = _prefs.getString('defaultPrinterId');
     final raw = _prefs.getString('recent');
     if (raw != null) {
       try {

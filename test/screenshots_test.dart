@@ -30,6 +30,15 @@ import 'package:printlink/printer/usb_printer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:printlink/net/discovery.dart';
+import 'package:printlink/net/network_printer.dart';
+import 'package:printlink/ui/add_ip_screen.dart';
+import 'package:printlink/ui/add_printer_screen.dart';
+import 'package:printlink/ui/printers_screen.dart';
+import 'package:printlink/ui/wifi_direct_screen.dart';
+import 'package:printlink/ui/wifi_printers_screen.dart';
+
+import 'support/fake_network.dart';
 import 'support/memory_printer.dart';
 
 const _fontDir = 'D:/dev/Flutter/flutter/bin/cache/artifacts/material_fonts';
@@ -294,4 +303,153 @@ void main() {
     await shot(t, '08_help');
     p.dispose();
   });
+
+  // ------------------------------------------------------------ Wi-Fi
+
+  Future<(PrinterController, AppStore)> setupNet(FakeNetPlatform net, {List<NetworkPrinter> saved = const []}) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.open();
+    for (final p in saved.reversed) {
+      await store.savePrinter(p, makeDefault: false);
+    }
+    final printer = PrinterController(MemoryPrinterApi(), netPlatform: net, defaultNetwork: () => null);
+    await printer.start();
+    return (printer, store);
+  }
+
+  final office = NetworkPrinter(
+      host: '192.168.1.34', name: 'HP OfficeJet Pro 8020 [A1B2C3]', model: 'HP OfficeJet Pro 8020 series',
+      ippPort: 631, esclPort: 80, formats: const ['image/pwg-raster'], color: true, duplex: true);
+  final canonG = NetworkPrinter(
+      host: '192.168.1.51', name: 'Canon G3010 series', ippPort: 631, esclPort: 80, formats: const ['image/urf'], color: true);
+  final epson = NetworkPrinter(
+      host: '192.168.1.60', name: 'EPSON L3250 Series', ippPort: 631, esclPort: 443, esclTls: true,
+      formats: const ['image/pwg-raster'], color: true);
+  final brother = NetworkPrinter(
+      host: '192.168.1.72', name: 'Brother HL-L2350DW', ippPort: 631, rawPort: 9100, color: false, duplex: true);
+  final direct = NetworkPrinter(
+      host: '192.168.223.1', name: 'DIRECT-6A-HP DeskJet 2700', ippPort: 631, direct: true, color: true);
+
+  testWidgets('14 add printer', (t) async {
+    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
+    await pump(t, p, s);
+    push(t, const AddPrinterScreen());
+    await settle(t);
+    await shot(t, '14_add_printer');
+    expect(find.text('Wi‑Fi network'), findsOneWidget);
+    p.dispose();
+  });
+
+  testWidgets('15 wifi searching', (t) async {
+    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
+    await pump(t, p, s);
+    final c = StreamController<List<NetworkPrinter>>();
+    push(t, WifiPrintersScreen(discovery: _FixedDiscovery(c.stream)));
+    await settle(t);
+    c.add([office]);
+    await settle(t);
+    await shot(t, '15_wifi_searching');
+    expect(find.text('Looking for printers…'), findsOneWidget);
+    expect(find.text('HP OfficeJet Pro 8020 [A1B2C3]'), findsOneWidget); // name given as-is
+    await c.close();
+    p.dispose();
+  });
+
+  testWidgets('16 wifi found', (t) async {
+    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
+    await pump(t, p, s, height: 900);
+    push(t, WifiPrintersScreen(discovery: _FixedDiscovery(Stream.value([office, canonG, epson, brother, direct]))));
+    await settle(t);
+    await shot(t, '16_wifi_found');
+    expect(find.text('Wi‑Fi Direct'), findsWidgets);
+    expect(find.text('192.168.1.72 · RAW 9100'), findsNothing); // has IPP too
+    p.dispose();
+  });
+
+  testWidgets('17 wifi none found and not on wifi', (t) async {
+    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
+    await pump(t, p, s);
+    push(t, WifiPrintersScreen(discovery: _FixedDiscovery(const Stream.empty())));
+    await settle(t);
+    await shot(t, '17a_wifi_none');
+    expect(find.text('No printers found'), findsOneWidget);
+    p.dispose();
+
+    final net = FakeNetPlatform(wifi: WifiState.none);
+    final (p2, s2) = await t.runAsync(() => setupNet(net)) as (PrinterController, AppStore);
+    await pump(t, p2, s2);
+    push(t, const WifiPrintersScreen());
+    await settle(t);
+    await shot(t, '17b_wifi_off');
+    expect(find.text('Turn on Wi‑Fi'), findsOneWidget);
+    await t.tap(find.text('Open Wi‑Fi settings'));
+    await settle(t);
+    expect(net.settingsOpened, 1);
+    p2.dispose();
+  });
+
+  testWidgets('18 add by ip and wifi direct', (t) async {
+    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
+    await pump(t, p, s);
+    push(t, const AddIpScreen());
+    await settle(t);
+    await t.enterText(find.byKey(const ValueKey('ip-field')), '192.168.1.34');
+    await t.pump();
+    await shot(t, '18_add_ip');
+    await t.tap(find.text('Add by IP address')); // dismiss keyboard focus noop
+    push(t, const WifiDirectScreen());
+    await settle(t);
+    await shot(t, '19_wifi_direct');
+    p.dispose();
+  });
+
+  testWidgets('20 printers list', (t) async {
+    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform(), saved: [office, canonG, brother.copyWith(name: 'Office printer (Brother)', manual: true)]))
+        as (PrinterController, AppStore);
+    await pump(t, p, s, height: 900);
+    push(t, const PrintersScreen());
+    await settle(t);
+    await shot(t, '20_printers');
+    expect(find.text('Saved Wi‑Fi printers'.toUpperCase()), findsOneWidget);
+    p.dispose();
+  });
+
+  testWidgets('21 home, details and scan with a Wi-Fi printer', (t) async {
+    HttpOverrides.global = null;
+    final ipp = await t.runAsync(() => FakeIppPrinter(reasons: ['marker-supply-low-warning']).start()) as FakeIppPrinter;
+    final escl = await t.runAsync(() => FakeEsclScanner().start()) as FakeEsclScanner;
+    final (p, s) = await t.runAsync(() => setupNet(FakeNetPlatform())) as (PrinterController, AppStore);
+    await t.runAsync(() => p.connectNetwork(NetworkPrinter(
+        host: '127.0.0.1', name: 'HP OfficeJet Pro 8020 [A1B2C3]', ippPort: ipp.port, esclPort: escl.port)));
+    expect(p.isReady, isTrue, reason: p.error);
+    await pump(t, p, s, height: 920);
+    await shot(t, '21_home_wifi');
+    expect(find.text('Wi‑Fi · Driverless (IPP)'), findsOneWidget);
+    expect(find.text('Scan'), findsOneWidget);
+
+    push(t, const PrinterScreen());
+    await settle(t);
+    await t.pump(const Duration(milliseconds: 100));
+    await shot(t, '22_printer_wifi');
+
+    push(t, const ScanScreen());
+    for (var i = 0; i < 10; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await shot(t, '23_scan_wifi');
+    expect(find.text('Feeder'), findsOneWidget);
+    p.dispose();
+    await t.runAsync(() async {
+      await ipp.stop();
+      await escl.stop();
+    });
+  });
+}
+
+class _FixedDiscovery extends PrinterDiscovery {
+  _FixedDiscovery(this.stream) : super(FakeNetPlatform(), subnetProbe: false);
+  final Stream<List<NetworkPrinter>> stream;
+  @override
+  Stream<List<NetworkPrinter>> search({Duration duration = const Duration(seconds: 15)}) => stream;
 }

@@ -17,6 +17,7 @@ class PrintSettings {
     this.autoLevels = false,
     this.pages,
     this.color = true,
+    this.duplex = false,
   });
 
   final PaperSize paper;
@@ -38,6 +39,9 @@ class PrintSettings {
   /// Print in colour when the printer supports it.
   final bool color;
 
+  /// Print on both sides (only when the printer supports it).
+  final bool duplex;
+
   /// Additional software darkening derived from [density] (-0.5 .. 0.5).
   double get darkness => (density - 3) * 0.25;
 
@@ -56,6 +60,7 @@ class PrintSettings {
     List<int>? pages,
     bool clearPages = false,
     bool? color,
+    bool? duplex,
   }) =>
       PrintSettings(
         paper: paper ?? this.paper,
@@ -68,6 +73,7 @@ class PrintSettings {
         autoLevels: autoLevels ?? this.autoLevels,
         pages: clearPages ? null : (pages ?? this.pages),
         color: color ?? this.color,
+        duplex: duplex ?? this.duplex,
       );
 
   List<int> selectedPages(int pageCount) {

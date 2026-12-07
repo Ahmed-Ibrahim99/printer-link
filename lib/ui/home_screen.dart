@@ -8,10 +8,11 @@ import '../app_scope.dart';
 import '../data/app_store.dart';
 import '../print/print_source.dart';
 import '../printer/printer_controller.dart';
-import 'connect_screen.dart';
+import 'add_printer_screen.dart';
 import 'note_screen.dart';
 import 'preview_screen.dart';
 import 'printer_screen.dart';
+import 'printers_screen.dart';
 import 'scan_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -215,7 +216,7 @@ class PrinterCard extends StatelessWidget {
       ConnState.ready => (ChipTone.ready, 'Ready'),
       ConnState.busy => (ChipTone.busy, 'Printing'),
       ConnState.searching || ConnState.connecting => (ChipTone.busy, printer.statusText),
-      ConnState.error => (ChipTone.error, 'Connection problem'),
+      ConnState.error => (ChipTone.error, printer.statusText),
       ConnState.smartInstall => (ChipTone.error, 'Needs setup'),
       ConnState.needsPermission => (ChipTone.offline, 'Tap to allow USB'),
       ConnState.noDevice => (ChipTone.offline, 'Not connected'),
@@ -230,8 +231,10 @@ class PrinterCard extends StatelessWidget {
             printer.connect();
           } else if (connected) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrinterScreen()));
+          } else if (printer.isNetwork || store.savedPrinters.isNotEmpty) {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrintersScreen()));
           } else {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectScreen()));
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddPrinterScreen()));
           }
         },
         child: Container(
@@ -251,13 +254,20 @@ class PrinterCard extends StatelessWidget {
                 height: 52,
                 decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
-                child: Icon(connected ? Icons.print_rounded : Icons.usb_rounded, color: Colors.white, size: 26),
+                child: Icon(
+                    printer.isNetwork
+                        ? Icons.wifi_rounded
+                        : connected
+                            ? Icons.print_rounded
+                            : Icons.usb_rounded,
+                    color: Colors.white,
+                    size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
-                      connected
+                      connected || (printer.isNetwork && printer.network != null)
                           ? printer.displayName
                           : printer.state == ConnState.needsPermission && printer.device != null
                               ? printer.device!.label
@@ -267,12 +277,14 @@ class PrinterCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     connected
-                        ? 'USB · ${printer.driver.name}'
-                        : printer.state == ConnState.needsPermission
-                            ? 'Printer found — allow USB access'
-                            : store.lastPrinterName != null
-                                ? 'Last used · not connected'
-                                : 'Plug in any USB printer',
+                        ? '${printer.isNetwork ? (printer.network?.direct == true ? 'Wi‑Fi Direct' : 'Wi‑Fi') : 'USB'} · ${printer.driver.name}'
+                        : printer.isNetwork && printer.network != null
+                            ? 'Wi‑Fi · ${printer.network!.host}'
+                            : printer.state == ConnState.needsPermission
+                                ? 'Printer found — allow USB access'
+                                : store.lastPrinterName != null
+                                    ? 'Last used · not connected'
+                                    : 'Plug in a USB printer or add a Wi‑Fi printer',
                     style: AppText.caption.copyWith(color: white70),
                     overflow: TextOverflow.ellipsis,
                   ),

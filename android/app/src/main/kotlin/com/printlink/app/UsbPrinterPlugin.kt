@@ -388,7 +388,7 @@ class UsbPrinterPlugin(private val context: Context, messenger: BinaryMessenger)
                 } else {
                     body = ByteArray(0)
                 }
-                main.post { result.success(mapOf("status" to status, "body" to body)) }
+                main.post { result.success(mapOf("status" to status, "body" to body, "head" to head)) }
             } catch (e: Exception) {
                 main.post { result.error("IPP_ERROR", e.message ?: e.toString(), null) }
             }

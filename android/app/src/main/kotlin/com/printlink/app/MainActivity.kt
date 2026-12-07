@@ -12,6 +12,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var usb: UsbPrinterPlugin? = null
+    private var net: NetPlugin? = null
     private var share: MethodChannel? = null
     private val pending = mutableListOf<Map<String, String>>()
     private val io = Executors.newSingleThreadExecutor()
@@ -19,6 +20,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         usb = UsbPrinterPlugin(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        net = NetPlugin(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         share = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "printlink/share").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -56,6 +58,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         usb?.dispose()
         usb = null
+        net?.dispose()
+        net = null
         share?.setMethodCallHandler(null)
         share = null
         super.cleanUpFlutterEngine(flutterEngine)

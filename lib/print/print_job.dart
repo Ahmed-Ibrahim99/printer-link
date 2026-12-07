@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import '../printer/printer_controller.dart';
+import '../net/http_transport.dart';
+import '../net/ipp_client.dart';
 import '../printer/usb_printer.dart';
 import '../printer/drivers/driver.dart';
 import '../printer/drivers/pwg_driver.dart';
@@ -112,12 +114,19 @@ class PrintJob extends ChangeNotifier {
     pjl: printer.driver.id == 'zjs' ||
         (printer.deviceId?.commandSets.any((c) => c.toUpperCase().contains('PJL')) ?? false),
     ippFormat: printer.ipp?.bestFormat ?? 'image/pwg-raster',
+    ippDpi: printer.ipp?.dpiFor(printer.ipp?.bestFormat ?? 'image/pwg-raster') ?? 300,
+    duplex: settings.duplex && printer.supportsDuplex,
   );
   /// Sends a whole document as one IPP Print-Job.
   Future<void> _sendIpp(List<Uint8List> document, JobConfig c, String name) async {
     if (_cancel) throw const _Cancelled();
     final req = printJobRequest(printer.nextIppRequestId(),
-        jobName: name, format: c.ippFormat, color: c.color, media: PwgIppDriver.pwgMediaName(c.paper));
+        jobName: name,
+        format: c.ippFormat,
+        color: c.color,
+        duplex: c.duplex,
+        media: PwgIppDriver.pwgMediaName(c.paper),
+        uri: printer.ippUri);
     final r = await printer.ippExchange(req.encode(), document: document, onProgress: (sent, total) {
       bytesSent = sent;
       _notify();
@@ -211,6 +220,9 @@ class PrintJob extends ChangeNotifier {
         final tail = driver.endJob(c, order.length);
         if (ipp && !jpegPages) {
           if (tail.isNotEmpty) document.add(tail);
+          if (c.ippFormat == 'image/urf' && document.isNotEmpty) {
+            document[0] = PwgIppDriver.urfFileHeader(order.length);
+          }
           message = 'Sending to printer';
           _notify();
           await _sendIpp(document, c, c.jobName);
@@ -236,6 +248,17 @@ class PrintJob extends ChangeNotifier {
         };
         await printer.abort();
       }
+    } on NetworkUnreachable catch (e) {
+      if (_cancel) {
+        phase = JobPhase.cancelled;
+        message = 'Printing was cancelled';
+      } else {
+        phase = JobPhase.failed;
+        message = '${e.message}. Check that the printer is on and connected to the same Wi‑Fi.';
+      }
+    } on IppHttpError catch (e) {
+      phase = JobPhase.failed;
+      message = e.toString();
     } on TimeoutException {
       phase = JobPhase.failed;
       message = 'Preparing the page took too long. Close the app completely, open it again and retry.';

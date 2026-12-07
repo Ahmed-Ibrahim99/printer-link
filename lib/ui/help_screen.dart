@@ -10,16 +10,27 @@ class HelpScreen extends StatelessWidget {
     (
       Icons.cable_rounded,
       'What do I need?',
-      'A USB A-to-B printer cable (the one that came with the printer) and a USB OTG adapter for your phone '
-          '(USB-C or Micro-USB, depending on the phone). Your phone must support USB OTG; most Android phones do.'
+      'Wi-Fi printers: just the same Wi-Fi network for the phone and the printer. USB printers: a USB A-to-B '
+          'printer cable and a USB OTG adapter for your phone (USB-C or Micro-USB). Your phone must support USB '
+          'OTG; most Android phones do.'
+    ),
+    (
+      Icons.wifi_rounded,
+      'Printing over Wi-Fi',
+      'Tap the printer card, then Add a printer › Wi-Fi network. PrintLink finds AirPrint, IPP Everywhere and '
+          'Mopria printers by itself, and older network printers on port 9100. If yours is not listed, choose '
+          'Enter IP address and type the address printed on the printer’s network report. Printers in Wi-Fi '
+          'Direct mode (DIRECT-xx-…) work too: join their network in Android’s Wi-Fi settings first.'
     ),
     (
       Icons.devices_other_rounded,
       'Which printers work?',
-      'PrintLink picks the right language automatically: HP host-based LaserJets (P1102, P1566, P1606…), '
-          'Canon PIXMA inkjets of the MP140 / MP150 family, PCL lasers (HP, Brother, Samsung, Kyocera…), '
-          'PostScript printers and modern driverless printers (IPP over USB). Printers that only speak a secret '
-          'language of their own (for example Canon LBP lasers) are not supported.'
+      'Over Wi-Fi: nearly every network printer made in the last ten years (HP, Canon, Epson, Brother, Samsung, '
+          'Xerox, Kyocera, Ricoh, Lexmark…) through IPP / AirPrint / Mopria, plus PCL and PostScript printers on '
+          'port 9100. Over USB: driverless printers (IPP over USB), HP host-based LaserJets (P1102, P1566, P1606…), '
+          'Canon PIXMA inkjets of the MP140 / MP150 family, PCL and PostScript printers. Printers that only '
+          'speak a secret language of their own over USB (for example Canon LBP lasers or older Epson inkjets '
+          'without IPP) are not supported.'
     ),
     (
       Icons.usb_off_rounded,
@@ -36,8 +47,10 @@ class HelpScreen extends StatelessWidget {
     (
       Icons.document_scanner_outlined,
       'Scanning',
-      'Scanning works with Canon PIXMA multifunction printers (MP140 family). Put the page face down in the '
-          'top-left corner of the glass and tap Scan on the Home screen.'
+      'Scanning works with multifunction printers that support eSCL (AirScan / Mopria Scan) over Wi-Fi or USB — '
+          'most HP, Canon, Epson, Brother and Samsung models from recent years — including the document feeder '
+          'and 2-sided scanning where the scanner has them, and with Canon PIXMA MP140-family printers over USB. '
+          'Put the page face down in the top-left corner of the glass and tap Scan on the Home screen.'
     ),
     (
       Icons.album_outlined,

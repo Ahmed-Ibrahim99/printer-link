@@ -101,7 +101,7 @@ class MemoryPrinterApi implements UsbPrinterApi {
   Future<bool> ejectSmartInstall(String name) async => true;
 
   @override
-  Future<(int, Uint8List)> readHttpResponse({int timeoutMs = 60000}) async =>
+  Future<(int, Uint8List, String)> readHttpResponse({int timeoutMs = 60000}) async =>
       throw StateError('No IPP channel on this device');
 
   @override
